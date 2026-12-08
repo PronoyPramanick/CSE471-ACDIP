@@ -44,6 +44,21 @@ class User(db.Model):
 
     __table_args__ = (db.UniqueConstraint("volunteer_id", name="uq_users_volunteer_id"),)
 
+class RescueRequest(db.Model):
+    __tablename__ = "rescue_requests"
+
+    id = db.Column(db.Integer, primary_key=True)
+    tracking_code = db.Column(db.String(30), unique=True, nullable=False)
+    contact_name = db.Column(db.String(100), nullable=False)
+    phone = db.Column(db.String(30), nullable=False)
+    location = db.Column(db.String(200), nullable=False)
+    landmark = db.Column(db.String(200), nullable=True)
+    disaster_type = db.Column(db.String(50), nullable=False)
+    people_count = db.Column(db.Integer, nullable=False)
+    danger_level = db.Column(db.String(20), nullable=False)
+    description = db.Column(db.Text, nullable=False)
+    status = db.Column(db.String(20), nullable=False, default="Pending")
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 @app.route("/", methods=["GET", "POST"])
 @app.route("/login", methods=["GET", "POST"])
@@ -125,8 +140,6 @@ def dashboard():
 def logout():
     session.clear()
     return redirect(url_for("login"))
-
-
 @app.route("/db-test")
 def db_test():
     try:
@@ -138,6 +151,75 @@ def db_test():
         return "Database connection failed. Check your MySQL service and .env settings.", 500
     finally:
         db.session.remove()
+
+
+@app.route("/rescue-request", methods=["GET"])
+def rescue_request():
+    return render_template("rescue_request.html")
+
+
+@app.route("/submit-rescue-request", methods=["POST"])
+def submit_rescue_request():
+    import uuid
+
+    contact_name = request.form.get("contact_name", "").strip()
+    phone = request.form.get("phone", "").strip()
+    location = request.form.get("location", "").strip()
+    landmark = request.form.get("landmark", "").strip()
+    disaster_type = request.form.get("disaster_type", "").strip()
+    people_count = request.form.get("people_count", "").strip()
+    danger_level = request.form.get("danger_level", "").strip()
+    description = request.form.get("description", "").strip()
+
+    if not all([contact_name, phone, location, disaster_type,
+                people_count, danger_level, description]):
+        flash("Please fill in all required fields.", "error")
+        return redirect(url_for("rescue_request"))
+
+    try:
+        people_count = int(people_count)
+        if people_count < 1 or people_count > 10000:
+            raise ValueError
+    except ValueError:
+        flash("Please enter a valid number of people (1–10000).", "error")
+        return redirect(url_for("rescue_request"))
+
+    allowed_disasters = [
+        "Flood", "Fire", "Earthquake", "Cyclone",
+        "Landslide", "Building Collapse", "Other"
+    ]
+    allowed_danger = ["Low", "Medium", "High", "Critical"]
+
+    if disaster_type not in allowed_disasters or danger_level not in allowed_danger:
+        flash("Please select valid disaster and danger options.", "error")
+        return redirect(url_for("rescue_request"))
+
+    tracking_code = "SR-" + uuid.uuid4().hex[:10].upper()
+
+    new_request = RescueRequest(
+        tracking_code=tracking_code,
+        contact_name=contact_name,
+        phone=phone,
+        location=location,
+        landmark=landmark or None,
+        disaster_type=disaster_type,
+        people_count=people_count,
+        danger_level=danger_level,
+        description=description
+    )
+
+    try:
+        db.session.add(new_request)
+        db.session.commit()
+        return render_template(
+            "rescue_request.html",
+            tracking_code=tracking_code
+        )
+    except Exception:
+        db.session.rollback()
+        app.logger.exception("Could not save rescue request")
+        flash("Something went wrong. Please try again.", "error")
+        return redirect(url_for("rescue_request"))
 
 
 if __name__ == "__main__":

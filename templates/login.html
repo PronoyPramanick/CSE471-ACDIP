@@ -70,7 +70,13 @@
 
         <div class="divider"><span>or</span></div>
         <a class="create-account" href="{{ url_for('register') }}"><span aria-hidden="true">＋</span> Create a new account</a>
-
+<div style="text-align:center; margin:20px 0;">
+    <p style="color:#71839a; font-size:14px;">Facing an emergency?</p>
+    <a href="{{ url_for('rescue_request') }}"
+       style="color:#11966c; font-weight:700; text-decoration:none;">
+       Submit a Rescue Request
+    </a>
+</div>
         <div class="role-grid">
           <div><span class="role-symbol citizen">●</span><strong>Citizen</strong><small>Get information<br>&amp; request help</small></div>
           <div><span class="role-symbol volunteer">●●</span><strong>Volunteer</strong><small>Join and support<br>relief efforts</small></div>

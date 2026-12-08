@@ -1,0 +1,180 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rescue Request | SURAKSHA</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='login.css') }}">
+  <style>
+    .rescue-page {
+      min-height: 100vh;
+      padding: 35px 16px;
+      background: linear-gradient(140deg,#eef4f5,#f6f8fb);
+    }
+    .rescue-card {
+      width: min(100%,760px);
+      margin: auto;
+      padding: clamp(24px,4vw,45px);
+      border: 1px solid #e6ecf0;
+      border-radius: 17px;
+      background: white;
+      box-shadow: 0 20px 55px #19375014;
+    }
+    .rescue-brand { color:#10243d; margin-bottom:30px; }
+    .rescue-brand .brand-mark {
+      width:48px; height:48px; color:#11966c; font-size:35px;
+    }
+    .rescue-brand strong { font-size:24px; }
+    .rescue-brand small { color:#71839a; font-size:12px; margin-top:5px; }
+    .rescue-card h1 {
+      margin:0 0 10px; color:#10243d; font-size:32px;
+      letter-spacing:-.04em;
+    }
+    .rescue-intro { color:#71839a; line-height:1.6; margin-bottom:24px; }
+    .rescue-card form label {
+      display:block; margin:17px 0 8px;
+      color:#182b43; font-size:14px; font-weight:600;
+    }
+    .rescue-card input, .rescue-card textarea, .rescue-card select {
+      width:100%; padding:13px 14px;
+      border:1px solid #d6e0eb; border-radius:8px;
+      background:#fff; font:inherit; font-size:14px;
+      color:#14283f;
+    }
+    .rescue-card textarea { min-height:110px; resize:vertical; }
+    .rescue-card input:focus, .rescue-card textarea:focus,
+    .rescue-card select:focus {
+      outline:none; border-color:#18966f;
+      box-shadow:0 0 0 3px rgba(17,150,108,.11);
+    }
+    .rescue-grid {
+      display:grid; grid-template-columns:1fr 1fr; gap:0 18px;
+    }
+    .emergency-note {
+      margin:22px 0; padding:14px;
+      border-radius:8px; background:#fff5e8;
+      border:1px solid #f3d8b1; color:#80531c;
+      font-size:13px; line-height:1.6;
+    }
+    .rescue-actions { display:flex; gap:12px; margin-top:24px; }
+    .rescue-actions a {
+      flex:1; display:flex; justify-content:center; align-items:center;
+      min-height:48px; border:1px solid #d7e0ea; border-radius:8px;
+      color:#1765c4; text-decoration:none; font-weight:600;
+    }
+    .rescue-actions button { flex:2; margin:0; }
+    .required-note { color:#71839a; font-size:12px; }
+    @media(max-width:550px) {
+      .rescue-grid { grid-template-columns:1fr; }
+      .rescue-actions { flex-direction:column; }
+      .rescue-actions a, .rescue-actions button { flex:auto; min-height:48px; }
+      .rescue-card h1 { font-size:27px; }
+    }
+  </style>
+</head>
+<body class="rescue-page">
+  <main class="rescue-card">
+    <a class="brand rescue-brand" href="{{ url_for('login') }}">
+      <span class="brand-mark" aria-hidden="true">⌂</span>
+      <span><strong>SURAKSHA</strong><small>Disaster Management System</small></span>
+    </a>
+
+    <p class="eyebrow form-eyebrow">EMERGENCY RESPONSE</p>
+    <h1>Submit a Rescue Request</h1>
+    <p class="rescue-intro">
+      Provide your details and describe the emergency so the response team
+      can understand your situation.
+    </p>
+
+    <p class="required-note">Fields marked with * are required.</p>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <div class="notice {{ category }}">{{ message }}</div>
+      {% endfor %}
+    {% endwith %}
+{% if tracking_code %}
+<div class="emergency-note">
+    <h2>Rescue Request Submitted Successfully!</h2>
+    <p>Your request has been saved.</p>
+    <p>Your tracking code is:</p>
+    <h2>{{ tracking_code }}</h2>
+    <p>Please save this code for future reference.</p>
+    <a href="{{ url_for('rescue_request') }}">Submit another rescue request</a>
+    <br><br>
+    <a href="{{ url_for('login') }}">Back to Login</a>
+</div>
+{% else %}
+<form method="POST" action="{{ url_for('submit_rescue_request') }}">
+
+      <div class="rescue-grid">
+        <div>
+          <label for="contact_name">Your name *</label>
+          <input id="contact_name" name="contact_name" maxlength="100"
+                 required placeholder="Enter your full name">
+        </div>
+        <div>
+          <label for="phone">Contact phone *</label>
+          <input id="phone" name="phone" type="tel" maxlength="30"
+                 required placeholder="Your phone number">
+        </div>
+      </div>
+
+      <label for="location">Emergency location *</label>
+      <input id="location" name="location" maxlength="200"
+             required placeholder="Area, road, village or address">
+
+      <label for="landmark">Nearby landmark</label>
+      <input id="landmark" name="landmark" maxlength="200"
+             placeholder="School, mosque, market, etc.">
+
+      <label for="disaster_type">Type of emergency *</label>
+      <select id="disaster_type" name="disaster_type" required>
+        <option value="">Select emergency type</option>
+        <option value="Flood">Flood</option>
+        <option value="Fire">Fire</option>
+        <option value="Earthquake">Earthquake</option>
+        <option value="Cyclone">Cyclone</option>
+        <option value="Landslide">Landslide</option>
+        <option value="Building Collapse">Building Collapse</option>
+        <option value="Other">Other</option>
+      </select>
+
+      <div class="rescue-grid">
+        <div>
+          <label for="people_count">Number of people affected *</label>
+          <input id="people_count" name="people_count" type="number"
+                 min="1" max="10000" required placeholder="e.g. 5">
+        </div>
+        <div>
+          <label for="danger_level">Current danger level *</label>
+          <select id="danger_level" name="danger_level" required>
+            <option value="">Select danger level</option>
+            <option value="Low">Low</option>
+            <option value="Medium">Medium</option>
+            <option value="High">High</option>
+            <option value="Critical">Critical</option>
+          </select>
+        </div>
+      </div>
+
+      <label for="description">Describe the emergency *</label>
+      <textarea id="description" name="description" maxlength="2000"
+                required placeholder="Explain what happened and what help is needed..."></textarea>
+
+      <div class="emergency-note">
+        <strong>Important:</strong> Submitting this form does not guarantee
+        immediate rescue. If you are in immediate danger, contact local
+        emergency services and follow official instructions.
+      </div>
+
+      <div class="rescue-actions">
+        <a href="{{ url_for('login') }}">Back</a>
+        <button class="submit-button" type="submit">Submit Rescue Request</button>
+      </div>
+       </form>
+{% endif %}
+  </main>
+</body>
+</html>
