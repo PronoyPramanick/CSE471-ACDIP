@@ -12,6 +12,10 @@
     <p class="eyebrow form-eyebrow">COMMUNITY RESPONSE</p>
     <h1>Welcome, {{ name }}.</h1>
     <p>You are signed in as a <strong>{{ role|capitalize }}</strong>. Your community updates and response tools will appear here.</p>
+    <a href="{{ url_for('chatbot') }}" class="submit-button"
+   style="display:block; text-align:center; text-decoration:none; margin-bottom:15px;">
+  Open Disaster Safety Chatbot
+</a>
     <form action="{{ url_for('logout') }}" method="post"><button class="submit-button" type="submit">Sign out</button></form>
   </main>
 </body>

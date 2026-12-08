@@ -7,6 +7,7 @@ from flask_migrate import Migrate
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import text
 from werkzeug.security import check_password_hash, generate_password_hash
+from google import genai
 
 load_dotenv()
 
@@ -138,7 +139,56 @@ def db_test():
         return "Database connection failed. Check your MySQL service and .env settings.", 500
     finally:
         db.session.remove()
+@app.route("/chatbot", methods=["GET"])
+def chatbot():
+    if "user_id" not in session:
+        return redirect(url_for("login"))
 
+    return render_template("chatbot.html")
+
+
+@app.route("/chatbot/ask", methods=["POST"])
+def chatbot_ask():
+    if "user_id" not in session:
+        return {"error": "Please log in first."}, 401
+
+    user_message = request.json.get("message", "").strip()
+
+    if not user_message:
+        return {"error": "Please enter a question."}, 400
+
+    if len(user_message) > 1000:
+        return {"error": "Your question is too long."}, 400
+
+    api_key = os.getenv("GEMINI_API_KEY")
+
+    if not api_key:
+        return {"error": "Chatbot API key is not configured."}, 500
+
+    try:
+        client = genai.Client(api_key=api_key)
+
+        response = client.models.generate_content(
+            model="gemini-3.5-flash-lite",
+            contents=(
+                "You are SURAKSHA, a disaster safety assistant. "
+                "Give clear, simple, practical disaster preparedness "
+                "and safety guidance. Prioritize life safety. "
+                "For immediate danger, tell users to contact local "
+                "emergency services and follow official instructions. "
+                "Do not claim to know live weather, alerts, or rescue availability. "
+                "Keep answers concise.\n\n"
+                f"User question: {user_message}"
+            ),
+        )
+
+        return {"reply": response.text}
+
+    except Exception:
+        app.logger.exception("Gemini chatbot request failed")
+        return {
+            "error": "Sorry, the chatbot is temporarily unavailable. Please try again."
+        }, 503
 
 if __name__ == "__main__":
-    app.run(debug=True)
+     app.run(debug=True)

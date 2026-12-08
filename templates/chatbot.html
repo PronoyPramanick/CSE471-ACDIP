@@ -1,0 +1,160 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Disaster Safety Chatbot | SURAKSHA</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f2f5f9;
+      color: #243047;
+    }
+    .container {
+      max-width: 760px;
+      margin: 40px auto;
+      padding: 20px;
+    }
+    .back { color: #176b55; text-decoration: none; }
+    .chat-card {
+      background: white;
+      border-radius: 14px;
+      padding: 24px;
+      margin-top: 18px;
+      box-shadow: 0 5px 22px #00000012;
+    }
+    h1 { margin-bottom: 8px; }
+    .intro { color: #657187; line-height: 1.5; }
+    .messages {
+      height: 380px;
+      overflow-y: auto;
+      border: 1px solid #e0e6ed;
+      border-radius: 10px;
+      padding: 15px;
+      margin: 20px 0;
+      background: #fafbfd;
+    }
+    .message {
+      padding: 12px 14px;
+      border-radius: 12px;
+      margin: 10px 0;
+      max-width: 90%;
+      line-height: 1.5;
+      white-space: pre-wrap;
+    }
+    .bot { background: #e8f3ee; }
+    .user {
+      background: #176b55;
+      color: white;
+      margin-left: auto;
+    }
+    .input-row { display: flex; gap: 10px; }
+    input {
+      flex: 1;
+      min-width: 0;
+      padding: 13px;
+      border: 1px solid #ccd5df;
+      border-radius: 8px;
+      font-size: 15px;
+    }
+    button {
+      border: 0;
+      background: #176b55;
+      color: white;
+      padding: 12px 20px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    button:disabled { opacity: .6; cursor: wait; }
+    .note { font-size: 12px; color: #778195; margin-top: 15px; }
+    @media (max-width: 550px) {
+      .container { margin: 10px auto; padding: 12px; }
+      .input-row { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <a class="back" href="{{ url_for('dashboard') }}">← Back to Dashboard</a>
+
+    <section class="chat-card">
+      <h1>🌍 SURAKSHA Safety Assistant</h1>
+      <p class="intro">
+        Ask questions about earthquakes, floods, cyclones,
+        emergency kits, and disaster preparedness.
+      </p>
+
+      <div class="messages" id="messages" aria-live="polite">
+        <div class="message bot">
+          Hello! I'm your disaster safety assistant.
+          How can I help you stay safe today?
+        </div>
+      </div>
+
+      <form id="chat-form" class="input-row">
+        <input id="message-input" type="text"
+          placeholder="Ask a disaster safety question..."
+          maxlength="1000" required>
+        <button id="send-button" type="submit">Send</button>
+      </form>
+
+      <p class="note">
+        For immediate danger, contact local emergency services
+        and follow official instructions. This chatbot is not an
+        emergency service.
+      </p>
+    </section>
+  </main>
+
+  <script>
+    const form = document.getElementById("chat-form");
+    const input = document.getElementById("message-input");
+    const messages = document.getElementById("messages");
+    const button = document.getElementById("send-button");
+
+    function addMessage(text, type) {
+      const div = document.createElement("div");
+      div.className = "message " + type;
+      div.textContent = text;
+      messages.appendChild(div);
+      messages.scrollTop = messages.scrollHeight;
+      return div;
+    }
+
+    form.addEventListener("submit", async function(event) {
+      event.preventDefault();
+
+      const message = input.value.trim();
+      if (!message) return;
+
+      addMessage(message, "user");
+      input.value = "";
+      button.disabled = true;
+
+      const waiting = addMessage("Thinking...", "bot");
+
+      try {
+        const response = await fetch("{{ url_for('chatbot_ask') }}", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message })
+        });
+
+        const data = await response.json();
+        waiting.textContent = data.reply || data.error ||
+          "Sorry, something went wrong.";
+
+      } catch (error) {
+        waiting.textContent =
+          "Unable to connect. Please try again.";
+      } finally {
+        button.disabled = false;
+        input.focus();
+      }
+    });
+  </script>
+</body>
+</html>
