@@ -13,11 +13,11 @@ SURAKSHA is a disaster management platform designed to support disaster informat
 - **Database:** PostgreSQL
 - **ORM:** Flask-SQLAlchemy / SQLAlchemy
 - **Database Migrations:** Flask-Migrate
-- **MySQL Driver:** PyMySQL
+- **PostgreSQL Driver:** psycopg2-binary
 - **Environment Variables:** python-dotenv
 - **Code Editor:** Visual Studio Code
 - **Version Control:** Git and GitHub
-- **Local Server:** XAMPP MySQL
+- **Local Server:** Flask Development Server
 
 ## Required Software
 Install these before starting:
