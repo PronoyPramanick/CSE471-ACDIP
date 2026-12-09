@@ -10,7 +10,7 @@ SURAKSHA is a disaster management platform designed to support disaster informat
 - **Language:** Python
 - **Backend Framework:** Flask
 - **Frontend:** HTML, CSS, Bootstrap, JavaScript
-- **Database:** MySQL
+- **Database:** PostgreSQL
 - **ORM:** Flask-SQLAlchemy / SQLAlchemy
 - **Database Migrations:** Flask-Migrate
 - **MySQL Driver:** PyMySQL
