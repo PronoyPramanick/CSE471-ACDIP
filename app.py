@@ -5,7 +5,7 @@ from dotenv import load_dotenv
 from flask import Flask, flash, redirect, render_template, request, session, url_for
 from flask_migrate import Migrate
 from flask_sqlalchemy import SQLAlchemy
-from sqlalchemy import text
+from sqlalchemy import URL, text
 from werkzeug.security import check_password_hash, generate_password_hash
 
 load_dotenv()
@@ -13,16 +13,23 @@ load_dotenv()
 app = Flask(__name__)
 app.secret_key = os.getenv("SECRET_KEY", "suraksha-local-development-key")
 
-db_user = os.getenv("DB_USER", "root")
-db_password = os.getenv("DB_PASSWORD", "")
-db_host = os.getenv("DB_HOST", "127.0.0.1")
-db_port = os.getenv("DB_PORT", "3306")
-db_name = os.getenv("DB_NAME", "suraksha_db")
-
-app.config["SQLALCHEMY_DATABASE_URI"] = (
-    f"mysql+pymysql://{db_user}:{db_password}"
-    f"@{db_host}:{db_port}/{db_name}?charset=utf8mb4"
-)
+database_url = os.getenv("DATABASE_URL")
+if database_url:
+    # Route plain PostgreSQL URLs to the psycopg2 driver installed by requirements.txt.
+    if database_url.startswith("postgres://"):
+        database_url = "postgresql+psycopg2://" + database_url[len("postgres://"):]
+    elif database_url.startswith("postgresql://"):
+        database_url = "postgresql+psycopg2://" + database_url[len("postgresql://"):]
+    app.config["SQLALCHEMY_DATABASE_URI"] = database_url
+else:
+    app.config["SQLALCHEMY_DATABASE_URI"] = URL.create(
+        "postgresql+psycopg2",
+        username=os.getenv("DB_USER", "postgres"),
+        password=os.getenv("DB_PASSWORD", ""),
+        host=os.getenv("DB_HOST", "127.0.0.1"),
+        port=int(os.getenv("DB_PORT", "5432")),
+        database=os.getenv("DB_NAME", "suraksha_db"),
+    )
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 app.config["REMEMBER_COOKIE_HTTPONLY"] = True
 
@@ -131,11 +138,11 @@ def logout():
 def db_test():
     try:
         db.session.execute(text("SELECT 1"))
-        return "<h1>MySQL Connection Successful!</h1>"
+        return "<h1>PostgreSQL Connection Successful!</h1>"
     except Exception:
         db.session.rollback()
         app.logger.exception("Database connection failed")
-        return "Database connection failed. Check your MySQL service and .env settings.", 500
+        return "Database connection failed. Check your PostgreSQL service and .env settings.", 500
     finally:
         db.session.remove()
 
