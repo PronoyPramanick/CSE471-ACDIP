@@ -162,3 +162,8 @@ requirements.txt        Python dependencies
 ## Project status
 
 Under development.
+
+## Module 1: Damage reporting
+
+Public: `/damage/report`, `/damage`. Staff: `/staff/damage` (sign in as Administrator).
+Photos are saved in `instance/damage_photos` (or `UPLOAD_DIR`). Test: `python test_damage.py`.
