@@ -51,6 +51,21 @@
         {% endwith %}
 
         <form method="post" action="{{ url_for('login') }}">
+          {% set submitted_role = request.form.get('role', 'citizen') %}
+          {% set selected_role = submitted_role if submitted_role in ['citizen', 'volunteer', 'admin'] else 'citizen' %}
+          <input type="hidden" id="selected-role" name="role" value="{{ selected_role }}">
+          <p class="role-prompt" id="role-prompt">Sign in as</p>
+          <div class="role-grid" role="group" aria-labelledby="role-prompt">
+            <button class="role-choice citizen{% if selected_role == 'citizen' %} selected{% endif %}" type="button" data-role="citizen" aria-pressed="{{ 'true' if selected_role == 'citizen' else 'false' }}">
+              <span class="role-symbol citizen" aria-hidden="true">●</span><strong>Citizen</strong><small>Get information<br>&amp; request help</small>
+            </button>
+            <button class="role-choice volunteer{% if selected_role == 'volunteer' %} selected{% endif %}" type="button" data-role="volunteer" aria-pressed="{{ 'true' if selected_role == 'volunteer' else 'false' }}">
+              <span class="role-symbol volunteer" aria-hidden="true">●●</span><strong>Volunteer</strong><small>Join and support<br>relief efforts</small>
+            </button>
+            <button class="role-choice admin{% if selected_role == 'admin' %} selected{% endif %}" type="button" data-role="admin" aria-pressed="{{ 'true' if selected_role == 'admin' else 'false' }}">
+              <span class="role-symbol admin" aria-hidden="true">✿</span><strong>Administrator</strong><small>Manage and<br>coordinate</small>
+            </button>
+          </div>
           <label for="email">Email address</label>
           <div class="input-wrap">
             <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg>
@@ -71,16 +86,23 @@
         <div class="divider"><span>or</span></div>
         <a class="create-account" href="{{ url_for('register') }}"><span aria-hidden="true">＋</span> Create a new account</a>
 
-        <div class="role-grid">
-          <div><span class="role-symbol citizen">●</span><strong>Citizen</strong><small>Get information<br>&amp; request help</small></div>
-          <div><span class="role-symbol volunteer">●●</span><strong>Volunteer</strong><small>Join and support<br>relief efforts</small></div>
-          <div><span class="role-symbol admin">✿</span><strong>Administrator</strong><small>Manage and<br>coordinate</small></div>
-        </div>
         <p class="secure-note"><span aria-hidden="true">✓</span> A safer, stronger Bangladesh starts together.</p>
       </div>
     </section>
   </main>
   <script>
+    const roleGrid = document.querySelector('.role-grid');
+    const roleInput = document.querySelector('#selected-role');
+    roleGrid.addEventListener('click', function (event) {
+      const button = event.target.closest('[data-role]');
+      if (!button) return;
+      roleInput.value = button.dataset.role;
+      roleGrid.querySelectorAll('[data-role]').forEach((choice) => {
+        const selected = choice === button;
+        choice.classList.toggle('selected', selected);
+        choice.setAttribute('aria-pressed', selected ? 'true' : 'false');
+      });
+    });
     document.querySelector('.show-password').addEventListener('click', function () {
       const input = document.querySelector('#password');
       const visible = input.type === 'password';

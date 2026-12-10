@@ -3,16 +3,121 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Your dashboard | SURAKSHA</title>
+  <meta name="theme-color" content="#0d2435">
+  <title>Disaster alerts | SURAKSHA</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='login.css') }}">
 </head>
 <body class="dashboard-page">
-  <main class="dashboard-card">
-    <a class="brand dashboard-brand" href="{{ url_for('dashboard') }}"><span class="brand-mark" aria-hidden="true">⌂</span><span><strong>SURAKSHA</strong><small>Disaster Management System</small></span></a>
-    <p class="eyebrow form-eyebrow">COMMUNITY RESPONSE</p>
-    <h1>Welcome, {{ name }}.</h1>
-    <p>You are signed in as a <strong>{{ role|capitalize }}</strong>. Your community updates and response tools will appear here.</p>
-    <form action="{{ url_for('logout') }}" method="post"><button class="submit-button" type="submit">Sign out</button></form>
+  <main class="dashboard-shell">
+    <header class="dashboard-header">
+      <a class="brand dashboard-brand" href="{{ url_for('dashboard') }}">
+        <span class="brand-mark" aria-hidden="true">S</span>
+        <span><strong>SURAKSHA</strong><small>Disaster Management System</small></span>
+      </a>
+      <div class="dashboard-account">
+        <span>{{ name }} <small>{{ role|capitalize }}</small></span>
+        <form action="{{ url_for('logout') }}" method="post">
+          <button class="logout-button" type="submit">Sign out</button>
+        </form>
+      </div>
+    </header>
+
+    <section class="dashboard-intro">
+      <div>
+        <p class="eyebrow form-eyebrow">COMMUNITY RESPONSE</p>
+        <h1>Disaster alerts</h1>
+        <p>Current warnings and safety updates for your community.</p>
+      </div>
+      <div class="alert-count"><strong>{{ active_alert_count }}</strong><span>active alert{{ '' if active_alert_count == 1 else 's' }}</span></div>
+    </section>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="dashboard-notices">
+          {% for category, message in messages %}
+            <div class="notice {{ category }}" role="alert">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    {% if role == 'admin' %}
+      <section class="admin-alert-panel" aria-labelledby="publish-alert-heading">
+        <div class="panel-heading">
+          <div><p class="eyebrow form-eyebrow">ADMIN TOOLS</p><h2 id="publish-alert-heading">Publish an alert</h2></div>
+          <span class="admin-badge">Administrator</span>
+        </div>
+        <form class="alert-form" method="post" action="{{ url_for('create_alert') }}">
+          <div class="alert-form-grid">
+            <label class="wide-field">Alert title
+              <input name="title" type="text" maxlength="160" placeholder="Example: Flood warning for Sylhet" required>
+            </label>
+            <label>Disaster type
+              <select name="category" required>
+                <option value="" disabled selected>Select type</option>
+                <option value="cyclone">Cyclone</option>
+                <option value="flood">Flood</option>
+                <option value="fire">Fire</option>
+                <option value="landslide">Landslide</option>
+                <option value="earthquake">Earthquake</option>
+                <option value="other">Other</option>
+              </select>
+            </label>
+            <label>Severity
+              <select name="severity" required>
+                <option value="" disabled selected>Select severity</option>
+                <option value="critical">Critical</option>
+                <option value="high">High</option>
+                <option value="moderate">Moderate</option>
+                <option value="information">Information</option>
+              </select>
+            </label>
+            <label class="wide-field">Affected location
+              <input name="location" type="text" maxlength="160" placeholder="District, upazila, or community" required>
+            </label>
+            <label class="wide-field">Alert details and safety guidance
+              <textarea name="details" rows="4" placeholder="Describe what is happening and what people should do." required></textarea>
+            </label>
+          </div>
+          <button class="submit-button publish-button" type="submit">Publish alert</button>
+        </form>
+      </section>
+    {% endif %}
+
+    <section class="alerts-section" aria-labelledby="active-alerts-heading">
+      <div class="section-heading">
+        <div><p class="eyebrow form-eyebrow">LATEST UPDATES</p><h2 id="active-alerts-heading">Active alerts</h2></div>
+        <span class="updated-note">Newest first</span>
+      </div>
+
+      {% if alerts %}
+        <div class="alert-list">
+          {% for alert in alerts %}
+            <article class="alert-card severity-{{ alert.severity }}">
+              <div class="alert-severity" aria-label="{{ alert.severity|title }} severity"><span aria-hidden="true"></span>{{ alert.severity|title }}</div>
+              <div class="alert-copy">
+                <div class="alert-meta"><span>{{ alert.category|title }}</span><span>{{ alert.location }}</span></div>
+                <h3>{{ alert.title }}</h3>
+                <p class="alert-details">{{ alert.details }}</p>
+                <time datetime="{{ alert.created_at.isoformat() }}">Published {{ alert.created_at.strftime('%d %b %Y, %I:%M %p') }} UTC</time>
+              </div>
+              {% if role == 'admin' %}
+                <form method="post" action="{{ url_for('resolve_alert', alert_id=alert.id) }}" onsubmit="return confirm('Mark this alert as resolved?');">
+                  <button class="resolve-button" type="submit">Mark resolved</button>
+                </form>
+              {% endif %}
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="empty-alerts">
+          <span class="empty-alert-icon" aria-hidden="true">!</span>
+          <h3>No active alerts</h3>
+          <p>There are no current disaster alerts for the community.</p>
+        </div>
+      {% endif %}
+    </section>
+    <footer class="dashboard-footer">SURAKSHA community updates</footer>
   </main>
 </body>
 </html>
