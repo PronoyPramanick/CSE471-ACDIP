@@ -9,6 +9,7 @@ from sqlalchemy import URL, text
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from damage import bp as damage_bp
+from volunteer import bp as volunteer_bp
 from extensions import db
 
 load_dotenv()
@@ -79,6 +80,7 @@ class DisasterAlert(db.Model):
         db.Index("ix_app_disaster_alerts_active_created", "is_active", "created_at"),
     )
 app.register_blueprint(damage_bp)
+app.register_blueprint(volunteer_bp)
 
 
 @app.route("/", methods=["GET", "POST"])
