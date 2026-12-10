@@ -1,6 +1,7 @@
 import os
 from datetime import datetime
 
+import click
 from dotenv import load_dotenv
 from flask import Flask, flash, redirect, render_template, request, session, url_for
 from flask_migrate import Migrate
@@ -52,27 +53,84 @@ class User(db.Model):
     __table_args__ = (db.UniqueConstraint("volunteer_id", name="uq_users_volunteer_id"),)
 
 
+class DisasterAlert(db.Model):
+    __tablename__ = "app_disaster_alerts"
+
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(160), nullable=False)
+    category = db.Column(db.String(40), nullable=False)
+    severity = db.Column(db.String(20), nullable=False)
+    location = db.Column(db.String(160), nullable=False)
+    details = db.Column(db.Text, nullable=False)
+    is_active = db.Column(db.Boolean, nullable=False, default=True)
+    created_by_id = db.Column(
+        db.Integer,
+        db.ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    resolved_at = db.Column(db.DateTime, nullable=True)
+
+    __table_args__ = (
+        db.Index("ix_app_disaster_alerts_active_created", "is_active", "created_at"),
+    )
+
+
 @app.route("/", methods=["GET", "POST"])
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
+        selected_role = request.form.get("role", "citizen").strip().lower()
 
-        if not email or not password:
+        if selected_role not in {"citizen", "volunteer", "admin"}:
+            flash("Choose a valid account type to continue.", "error")
+        elif not email or not password:
             flash("Enter your email address and password to continue.", "error")
         else:
             user = User.query.filter_by(email=email).first()
-            if user and check_password_hash(user.password_hash, password):
+            if (
+                user
+                and user.role == selected_role
+                and check_password_hash(user.password_hash, password)
+            ):
                 session.clear()
                 session["user_id"] = user.id
                 session["user_name"] = user.name
                 session["user_role"] = user.role
                 session.permanent = request.form.get("remember") == "on"
                 return redirect(url_for("dashboard"))
-            flash("The email or password you entered is incorrect.", "error")
+            flash("The email, password, or account type is incorrect.", "error")
 
     return render_template("login.html")
+
+
+@app.cli.command("create-admin")
+def create_admin():
+    """Create an administrator account from a trusted command line."""
+    name = click.prompt("Administrator name").strip()
+    email = click.prompt("Administrator email").strip().lower()
+    password = click.prompt(
+        "Administrator password", hide_input=True, confirmation_prompt=True
+    )
+
+    if not name or not email:
+        raise click.ClickException("Name and email are required.")
+    if len(password) < 8:
+        raise click.ClickException("Use a password with at least 8 characters.")
+    if User.query.filter_by(email=email).first():
+        raise click.ClickException("An account with that email already exists.")
+
+    admin = User(
+        name=name,
+        email=email,
+        password_hash=generate_password_hash(password),
+        role="admin",
+    )
+    db.session.add(admin)
+    db.session.commit()
+    click.echo(f"Administrator account created for {email}.")
 
 
 @app.route("/register", methods=["GET", "POST"])
@@ -121,11 +179,73 @@ def register():
 def dashboard():
     if "user_id" not in session:
         return redirect(url_for("login"))
+    active_alert_count = DisasterAlert.query.filter_by(is_active=True).count()
+    alerts = (
+        DisasterAlert.query.filter_by(is_active=True)
+        .order_by(DisasterAlert.created_at.desc())
+        .limit(30)
+        .all()
+    )
     return render_template(
         "dashboard.html",
         name=session.get("user_name", "there"),
         role=session.get("user_role", "citizen"),
+        alerts=alerts,
+        active_alert_count=active_alert_count,
     )
+
+
+@app.route("/alerts", methods=["POST"])
+def create_alert():
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+    if session.get("user_role") != "admin":
+        flash("Only administrators can publish disaster alerts.", "error")
+        return redirect(url_for("dashboard"))
+
+    title = request.form.get("title", "").strip()
+    category = request.form.get("category", "").strip().lower()
+    severity = request.form.get("severity", "").strip().lower()
+    location = request.form.get("location", "").strip()
+    details = request.form.get("details", "").strip()
+    categories = {"cyclone", "flood", "fire", "landslide", "earthquake", "other"}
+    severities = {"critical", "high", "moderate", "information"}
+
+    if not title or not location or not details:
+        flash("Add a title, location, and alert details.", "error")
+    elif len(title) > 160 or len(location) > 160:
+        flash("Keep the title and location to 160 characters or fewer.", "error")
+    elif category not in categories or severity not in severities:
+        flash("Choose a valid disaster type and severity.", "error")
+    else:
+        alert = DisasterAlert(
+            title=title,
+            category=category,
+            severity=severity,
+            location=location,
+            details=details,
+            created_by_id=session["user_id"],
+        )
+        db.session.add(alert)
+        db.session.commit()
+        flash("Disaster alert published to the dashboard.", "success")
+    return redirect(url_for("dashboard"))
+
+
+@app.route("/alerts/<int:alert_id>/resolve", methods=["POST"])
+def resolve_alert(alert_id):
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+    if session.get("user_role") != "admin":
+        flash("Only administrators can resolve disaster alerts.", "error")
+        return redirect(url_for("dashboard"))
+
+    alert = db.get_or_404(DisasterAlert, alert_id)
+    alert.is_active = False
+    alert.resolved_at = datetime.utcnow()
+    db.session.commit()
+    flash("Alert marked as resolved.", "success")
+    return redirect(url_for("dashboard"))
 
 
 @app.route("/logout", methods=["POST"])

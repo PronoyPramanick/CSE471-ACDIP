@@ -7,9 +7,9 @@ SURAKSHA is a disaster management platform for sharing emergency information and
 
 ## Current project status
 
-The Flask app currently has login, registration, a basic dashboard, logout, and a PostgreSQL connection check. Registration supports `citizen` and `volunteer` accounts. The shared Neon database currently contains the 46 tables from the corrected ERD.
+The Flask app has login, registration, a disaster alert dashboard, logout, and a PostgreSQL connection check. Registration supports `citizen` and `volunteer` accounts. Administrators can publish and resolve alerts; signed-in users can view active alerts. The shared Neon database currently contains the 46 tables from the corrected ERD.
 
-Several platform areas are still under development. The current login code uses the legacy `users` table; it does not yet authenticate against the ERD's `staff_users` and `staff_roles` tables. Admin registration and admin-only features are not implemented yet. The migrations currently checked into this repository manage the legacy `users` table; they do not create the 46 ERD tables in a brand-new database.
+Several platform areas are still under development. The current login code uses the legacy `users` table; it does not yet authenticate against the ERD's `staff_users` and `staff_roles` tables. Public admin registration is disabled. Repository migrations create the app's legacy `users` table and its `app_disaster_alerts` dashboard table; they do not create the 46 ERD tables in a brand-new database.
 
 ## Technology
 
@@ -104,7 +104,23 @@ Open these pages in a browser:
 
 The connection check only verifies that the app can reach PostgreSQL. To stop the development server, press `Ctrl+C` in the terminal.
 
-To try account creation, open `/register`, create a citizen or volunteer account, then sign in at `/`. The app stores a password hash in the database, not the raw password. Admin registration is not available yet.
+To try account creation, open `/register`, create a citizen or volunteer account, then sign in at `/` using the matching account type. The app stores a password hash in the database, not the raw password. Admin registration is intentionally not public. Create an administrator from a trusted terminal with:
+
+```powershell
+python -m flask --app app create-admin
+```
+
+The command prompts for the administrator name, email, and password.
+
+### Disaster alert dashboard
+
+After pulling changes that add migrations, update the shared database before starting the app:
+
+```powershell
+python -m flask --app app db upgrade
+```
+
+Signed-in citizens, volunteers, and administrators can view active alerts at `/dashboard`. Administrators can publish alerts with a type, severity, location, and safety details, then mark them resolved. Alerts are stored in `app_disaster_alerts`; this app-owned table is separate from the corrected ERD tables.
 
 ## Working with the shared Neon database
 
@@ -139,9 +155,9 @@ requirements.txt        Python dependencies
 ## Database notes
 
 - PostgreSQL is the project's database. The connection string is read from `DATABASE_URL`.
-- The shared Neon database contains the SURAKSHA tables described in the corrected database schema. They are not yet represented by migrations in this repository.
+- The shared Neon database contains the SURAKSHA tables described in the corrected database schema. Repository migrations currently cover the app's legacy `users` table and its `app_disaster_alerts` dashboard table, not the full ERD.
 - Existing MySQL records are not copied automatically. Data migration from MySQL must be handled separately.
-- The current registration form creates citizen and volunteer accounts in `users`; it does not create staff or admin accounts.
+- The current registration form creates citizen and volunteer accounts in `users`; it does not create staff or admin accounts. Administrators are created with the `create-admin` Flask command and also use the legacy `users` table.
 
 ## Project status
 
