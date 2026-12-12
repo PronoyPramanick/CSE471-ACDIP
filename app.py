@@ -8,6 +8,8 @@ from flask_migrate import Migrate
 from sqlalchemy import URL, text
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from damage import bp as damage_bp
+from volunteer import bp as volunteer_bp
 from extensions import db
 
 load_dotenv()
@@ -35,6 +37,8 @@ else:
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 app.config["REMEMBER_COOKIE_HTTPONLY"] = True
 
+app.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 db.init_app(app)
 migrate = Migrate(app, db)
 
@@ -80,6 +84,8 @@ class DisasterAlert(db.Model):
     __table_args__ = (
         db.Index("ix_app_disaster_alerts_active_created", "is_active", "created_at"),
     )
+app.register_blueprint(damage_bp)
+app.register_blueprint(volunteer_bp)
 
 
 @app.route("/", methods=["GET", "POST"])
