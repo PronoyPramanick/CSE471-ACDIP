@@ -1,0 +1,4 @@
+{% extends "damage/base.html" %}{% block body %}<h1 class="h3">Review damage reports</h1>
+<div class="mb-3">{% for s in statuses + ['ALL'] %}<a class="btn btn-sm {{ 'btn-primary' if s==status else 'btn-outline-secondary' }}" href="?status={{ s }}">{{ s.title() }}</a> {% endfor %}</div>
+<div class="table-responsive panel"><table class="table"><tr><th>Reference</th><th>Type</th><th>Location</th><th>Status</th></tr>
+{% for r in reports %}<tr><td><a href="{{ url_for('damage.review', report_id=r.id) }}">{{ r.reference_code }}</a></td><td>{{ r.damage_type }}</td><td>{{ r.location_text }}</td><td>{{ r.report_status }}</td></tr>{% else %}<tr><td colspan="4">No reports with this status.</td></tr>{% endfor %}</table></div>{% endblock %}

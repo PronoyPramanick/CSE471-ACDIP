@@ -1,0 +1,14 @@
+{% extends "damage/base.html" %}{% block title %}Report damage{% endblock %}{% block body %}
+<h1 class="h3">Report disaster damage</h1><p>No account needed. Your report stays unverified until staff review it. This form does not request rescue.</p>
+{% if errors %}<div class="alert alert-danger" role="alert">{% for e in errors %}<div>{{ e }}</div>{% endfor %}</div>{% endif %}
+<form method="post" enctype="multipart/form-data" class="panel row g-3">{% set f = request.form %}<input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<label class="col-md-6">Damage type<select class="form-select" name="damage_type" required><option value="">Choose one</option>{% for t in types %}<option value="{{ t }}" {{ 'selected' if f.damage_type==t }}>{{ t.replace('_',' ').title() }}</option>{% endfor %}</select></label>
+<label class="col-md-6">Date and time (Bangladesh)<input class="form-control" type="datetime-local" name="incident_at" max="{{ max_time }}" value="{{ f.incident_at }}" required></label>
+<label class="col-md-6">District<select class="form-select" name="area_id" required><option value="">Choose one</option>{% for a in areas %}<option value="{{ a.id }}" {{ 'selected' if f.area_id==a.id|string }}>{{ a.area_name }}</option>{% endfor %}</select></label>
+<label class="col-md-6">Location or landmark<input class="form-control" name="location_text" minlength="5" maxlength="500" value="{{ f.location_text }}" required></label>
+<label class="col-12">What was damaged?<textarea class="form-control" name="description" rows="4" minlength="10" maxlength="3000" required>{{ f.description }}</textarea></label>
+<label class="col-12">Photos (optional, up to 3, 5 MB each)<input class="form-control" type="file" name="photos" accept="image/jpeg,image/png,image/webp" multiple></label>
+<label class="col-md-4">Your name (optional)<input class="form-control" name="reporter_name" maxlength="150" value="{{ f.reporter_name }}"></label>
+<label class="col-md-4">Phone (optional)<input class="form-control" type="tel" name="reporter_phone" maxlength="30" value="{{ f.reporter_phone }}"></label>
+<label class="col-md-4">Email (optional)<input class="form-control" type="email" name="reporter_email" maxlength="255" value="{{ f.reporter_email }}"></label>
+<div class="col-12"><button class="btn btn-primary">Submit report</button></div></form>{% endblock %}

@@ -1,0 +1,65 @@
+{% extends "shelters/base.html" %}
+{% block title %}Compare shelter facilities{% endblock %}
+{% block heading %}Shelter facilities{% endblock %}
+{% block intro %}<p>See what each shelter offers and when it was last checked. Tick 2 to {{ max_compare }} shelters to compare them side by side.</p>{% endblock %}
+{% block content %}
+<form class="sh-filters" method="get" action="{{ url_for('shelters.facilities_overview') }}">
+  <label>District / area
+    <select name="district" onchange="this.form.submit()">
+      <option value="">All districts</option>
+      {% for d in districts %}<option value="{{ d.id }}" {{ 'selected' if d.id|string == sel_district }}>{{ d.area_name }}</option>{% endfor %}
+    </select>
+  </label>
+  <noscript><button class="sh-btn" type="submit">Filter</button></noscript>
+</form>
+
+<form method="get" action="{{ url_for('shelters.compare') }}" id="compare-form">
+  <div class="sh-card">
+    <div class="sh-table-wrap">
+      <table class="sh-table">
+        <thead>
+          <tr>
+            <th class="c">Compare</th><th>Shelter</th><th>District</th>
+            {% for f in facilities %}<th class="c">{{ f.facility_name }}</th>{% endfor %}
+            <th>Last checked</th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for s in shelters %}
+          <tr>
+            <td class="c"><input class="sh-compare-box" type="checkbox" name="ids" value="{{ s.id }}" aria-label="Compare {{ s.shelter_name }}"></td>
+            <td><a href="{{ url_for('shelters.shelter_detail', shelter_id=s.id) }}">{{ s.shelter_name }}</a></td>
+            <td>{{ s.area.area_name if s.area else '-' }}</td>
+            {% for f in facilities %}
+              {% set st = by_key.get((s.id, f.id)) %}
+              <td class="c">{% if st is none %}<span class="sh-unk" title="Not recorded">&ndash;</span>
+                {% elif st.is_available %}<span class="sh-yes" title="Available">&#10003;<span class="sr-only"> Available</span></span>
+                {% else %}<span class="sh-no" title="Not available">&#10007;<span class="sr-only"> Not available</span></span>{% endif %}</td>
+            {% endfor %}
+            <td>{% set lc = latest.get(s.id) %}
+              {% if lc %}{{ lc|shelter_dt }}{% if lc|shelter_stale %}<span class="sh-note">May be out of date</span>{% endif %}
+              {% else %}<span class="sh-unk">Never checked</span>{% endif %}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="{{ facilities|length + 4 }}">No shelters found.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="sh-muted">&#10003; available &nbsp; &#10007; not available &nbsp; &ndash; not recorded</p>
+    <div class="sh-actions"><button class="sh-btn" type="submit">Compare selected</button></div>
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<style>.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}</style>
+<script>
+  // Allow at most {{ max_compare }} shelters to be ticked.
+  const boxes = document.querySelectorAll('.sh-compare-box');
+  boxes.forEach(b => b.addEventListener('change', () => {
+    const n = [...boxes].filter(x => x.checked).length;
+    if (n > {{ max_compare }}) { b.checked = false; alert('You can compare up to {{ max_compare }} shelters at a time.'); }
+  }));
+</script>
+{% endblock %}

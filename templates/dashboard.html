@@ -3,16 +3,107 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Your dashboard | SURAKSHA</title>
+  <meta name="theme-color" content="#0d2435">
+  <title>SURAKSHA Dashboard</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='login.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='theme.css') }}">
 </head>
-<body class="dashboard-page">
-  <main class="dashboard-card">
-    <a class="brand dashboard-brand" href="{{ url_for('dashboard') }}"><span class="brand-mark" aria-hidden="true">⌂</span><span><strong>SURAKSHA</strong><small>Disaster Management System</small></span></a>
-    <p class="eyebrow form-eyebrow">COMMUNITY RESPONSE</p>
-    <h1>Welcome, {{ name }}.</h1>
-    <p>You are signed in as a <strong>{{ role|capitalize }}</strong>. Your community updates and response tools will appear here.</p>
-    <form action="{{ url_for('logout') }}" method="post"><button class="submit-button" type="submit">Sign out</button></form>
+<body class="dashboard-page button-dashboard-page">
+  <header class="feature-dashboard-header">
+    <a class="dashboard-mini-brand" href="{{ url_for('dashboard') }}" aria-label="SURAKSHA home">
+      <img src="{{ url_for('static', filename='suraksha-emblem-cropped.png') }}" alt="SURAKSHA">
+      <span class="dashboard-mini-wordmark" aria-hidden="true">SURAKSHA</span>
+    </a>
+    <nav class="feature-top-nav" aria-label="Feature navigation">
+      <a href="{{ url_for('alerts_dashboard') }}">Disaster alerts</a>
+      <a href="{{ url_for('disaster_dashboard') }}">Disaster news</a>
+      <a href="{{ url_for('person_reports.index') }}">Missing &amp; found</a>
+      {% if session.get('user_role') == 'admin' %}<a href="{{ url_for('shelters.staff_list') }}">Manage shelters</a>
+      {% else %}<a href="{{ url_for('shelters.shelter_list') }}">Shelter information</a>{% endif %}
+      <a href="{{ url_for('damage.submit') }}">Report damage</a>
+      <a href="{{ url_for('volunteer.apply') }}">Volunteer</a>
+      <a href="#dashboard-about-title">About Us</a>
+      <a href="#contact-title">Contact</a>
+    </nav>
+    <div class="feature-dashboard-account">
+      <span class="account-name">{{ session.get('user_name', 'User') }}</span>
+      <form action="{{ url_for('logout') }}" method="post">
+        <button class="logout-button" type="submit">Log out</button>
+      </form>
+    </div>
+  </header>
+  <section class="dashboard-brand-hero" aria-label="SURAKSHA">
+    <p class="hero-eyebrow">BANGLADESH DISASTER MANAGEMENT</p>
+    <h1>SURAKSHA</h1>
+    <p class="dashboard-tagline">Together We Prepare, Together We Protect.</p>
+  </section>
+  <section class="dashboard-stat-grid" aria-label="Disaster response statistics">
+    <article class="dashboard-stat stat-alerts"><span>ACTIVE ALERTS</span><strong>{{ active_alert_count }}</strong><small>Current warnings</small></article>
+    <article class="dashboard-stat stat-recent"><span>RECENT DISASTERS</span><strong>{{ recent_disaster_count }}</strong><small>Last 30 days</small></article>
+    <article class="dashboard-stat stat-areas"><span>AFFECTED AREAS</span><strong>{{ affected_locations }}</strong><small>Locations in active alerts</small></article>
+    <article class="dashboard-stat stat-shelters"><span>AVAILABLE SHELTERS</span><strong>{{ available_shelters }}</strong><small>Listed in shelter locator</small></article>
+  </section>
+  <section class="dashboard-recent-alerts" aria-labelledby="recent-alerts-title">
+    <div class="recent-alerts-heading"><div><p class="dashboard-about-kicker">STAY INFORMED</p><h2 id="recent-alerts-title">Recent Alerts</h2></div><a href="{{ url_for('alerts_dashboard') }}">All alerts <span aria-hidden="true">→</span></a></div>
+    {% if recent_alerts %}
+      <div class="recent-alert-list">
+        {% for alert in recent_alerts %}
+          <article class="recent-alert-row severity-{{ alert.severity|lower }}">
+            <span class="severity-pill severity-badge-{{ alert.severity|lower }}">{{ alert.severity }}</span>
+            <div class="recent-alert-copy"><h3>{{ alert.title }}</h3><p>{{ alert.location }} · {{ alert.category|title }}</p></div>
+            <time datetime="{{ alert.created_at.isoformat() }}">{{ alert.created_at.strftime('%d %b, %H:%M') }}</time>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="no-recent-alerts">No active alerts right now. Check back for updates.</p>
+    {% endif %}
+  </section>
+  <main class="button-only-dashboard">
+    <nav class="dashboard-features" aria-label="SURAKSHA features">
+      <a class="feature-button feature-alerts" href="{{ url_for('alerts_dashboard') }}"><span class="feature-icon" aria-hidden="true">!</span><span><strong>Disaster alerts</strong><small>Current warnings and updates</small></span><b aria-hidden="true">&#8594;</b></a>
+      <a class="feature-button feature-news" href="{{ url_for('disaster_dashboard') }}"><span class="feature-icon" aria-hidden="true">&#9675;</span><span><strong>Disaster news</strong><small>News and past statistics</small></span><b aria-hidden="true">&#8594;</b></a>
+      <a class="feature-button feature-people" href="{{ url_for('person_reports.index') }}"><span class="feature-icon" aria-hidden="true">&#9825;</span><span><strong>Missing &amp; found</strong><small>Search submitted reports</small></span><b aria-hidden="true">&#8594;</b></a>
+      {% if session.get('user_role') == 'admin' %}
+        <a class="feature-button feature-shelters" href="{{ url_for('shelters.staff_list') }}"><span class="feature-icon" aria-hidden="true">&#8982;</span><span><strong>Manage shelters</strong><small>Manage shelters and facilities</small></span><b aria-hidden="true">&#8594;</b></a>
+      {% else %}
+        <a class="feature-button feature-shelters" href="{{ url_for('shelters.shelter_list') }}"><span class="feature-icon" aria-hidden="true">&#8982;</span><span><strong>Shelter information</strong><small>Find shelters and facilities</small></span><b aria-hidden="true">&#8594;</b></a>
+      {% endif %}
+      <a class="feature-button feature-damage" href="{{ url_for('damage.submit') }}"><span class="feature-icon" aria-hidden="true">&#9881;</span><span><strong>Report damage</strong><small>Send a damage report</small></span><b aria-hidden="true">&#8594;</b></a>
+      <a class="feature-button feature-volunteer" href="{{ url_for('volunteer.apply') }}"><span class="feature-icon" aria-hidden="true">&#10010;</span><span><strong>Volunteer</strong><small>Join the response team</small></span><b aria-hidden="true">&#8594;</b></a>
+    </nav>
   </main>
+  <section class="dashboard-about" id="about" aria-labelledby="dashboard-about-title">
+    <p class="dashboard-about-kicker">ABOUT SURAKSHA</p>
+    <h1 id="dashboard-about-title">Working together for a safer Bangladesh</h1>
+    <p>SURAKSHA is a disaster management platform built to help people in Bangladesh find useful information and coordinate support. It brings together disaster alerts and news, shelter information, damage reporting, missing and found person reports, and volunteer services in one place.</p>
+  </section>
+  <div class="dashboard-info-grid">
+    <section class="dashboard-info-card mission-card" aria-labelledby="mission-title">
+      <p class="info-card-label">WHY WE EXIST</p>
+      <h2 id="mission-title">Our Mission</h2>
+      <p>To provide accessible disaster information, support emergency coordination, and strengthen community preparedness through technology and collaboration.</p>
+    </section>
+    <section class="dashboard-info-card vision-card" aria-labelledby="vision-title">
+      <p class="info-card-label">WHERE WE ARE GOING</p>
+      <h2 id="vision-title">Our Vision</h2>
+      <p>To build a safer and more disaster-resilient Bangladesh where every community has access to timely information and emergency support.</p>
+    </section>
+    <section class="dashboard-info-card contact-card" aria-labelledby="contact-title">
+      <p class="info-card-label">GET IN TOUCH</p>
+      <h2 id="contact-title">Contact Us</h2>
+      <p>Have questions, suggestions, or want to collaborate with SURAKSHA?</p>
+      <ul>
+        <li><strong>Email:</strong> <a href="mailto:surakhabd@gmail.com">surakhabd@gmail.com</a></li>
+        <li><strong>Location:</strong> Bangladesh</li>
+        <li><strong>Platform:</strong> SURAKSHA – Adaptive Community Disaster Intelligence Platform</li>
+      </ul>
+    </section>
+    <section class="dashboard-info-card motto-card" aria-labelledby="motto-title">
+      <p class="info-card-label">OUR MOTTO</p>
+      <h2 id="motto-title">Smarter Preparedness.<br>Faster Response.<br>Safer Communities.</h2>
+    </section>
+  </div>
+  <script src="{{ url_for('static', filename='theme.js') }}" data-authenticated="{{ 'true' if session.get('user_id') or session.get('volunteer_id') else 'false' }}" data-logout-url="{{ url_for('logout') }}" data-account-role="{{ session.get('user_role') or ('Volunteer' if session.get('volunteer_id') else 'Citizen') }}"></script>
 </body>
 </html>

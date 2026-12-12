@@ -1,0 +1,6 @@
+{% extends "damage/base.html" %}{% block body %}
+{% if request.args.new %}<div class="alert alert-success">Report submitted. Save your reference number: <strong>{{ ref }}</strong></div>{% endif %}
+<form class="input-group mb-3"><input class="form-control" name="ref" value="{{ ref }}" placeholder="Reference number, e.g. DMG-1A2B3C4D5E" aria-label="Reference number"><button class="btn btn-primary">Check status</button></form>
+{% if found %}<div class="panel mb-3">{{ found.reference_code }}: <strong>{{ found.report_status.title() }}</strong></div>{% elif ref %}<div class="alert alert-warning">No report has that reference number.</div>{% endif %}
+<h1 class="h3">Staff-verified damage</h1><form class="mb-3"><select class="form-select" name="type" onchange="this.form.submit()" aria-label="Filter by damage type"><option value="">All types</option>{% for t in types %}<option value="{{ t }}" {{ 'selected' if kind==t }}>{{ t.replace('_',' ').title() }}</option>{% endfor %}</select></form>
+{% for r in reports %}<article class="panel mb-2"><h2 class="h5">{{ r.damage_type.replace('_',' ').title() }}: {{ r.location_text }}</h2><span class="badge text-bg-dark">{{ r.severity }}</span> <span class="badge text-bg-success">{{ r.report_status }}</span><p class="mt-2 mb-0">{{ r.description }}</p></article>{% else %}<p>No verified reports yet.</p>{% endfor %}{% endblock %}

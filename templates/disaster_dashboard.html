@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d2435">
+  <title>Disaster news &amp; statistics | SURAKSHA</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='login.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='disaster.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='theme.css') }}">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+</head>
+<body class="dashboard-page">
+  <main class="dashboard-shell disaster-shell">
+    <header class="dashboard-header">
+      <a class="brand dashboard-brand" href="{{ url_for('disaster_dashboard') }}">
+        <span class="brand-mark" aria-hidden="true">S</span>
+        <span><strong>SURAKSHA</strong><small>Bangladesh disaster intelligence</small></span>
+      </a>
+      <nav class="intel-nav" aria-label="Main navigation">
+        <a href="{{ url_for('shelters.shelter_list') }}">Shelter locator</a>
+        <a href="{{ url_for('shelters.facilities_overview') }}">Shelter facilities</a>
+        <a href="{{ url_for('person_reports.index') }}">Missing &amp; Found</a>
+        {% if session.get('user_id') %}<a class="logout-button" href="{{ url_for('dashboard') }}">Dashboard</a>
+        {% else %}<a href="{{ url_for('login') }}">Sign in</a>{% endif %}
+      </nav>
+    </header>
+
+    <section class="intel-hero">
+      <div>
+        <p class="eyebrow form-eyebrow">BANGLADESH · DISASTER MONITOR</p>
+        <h1>Disaster news &amp; impact</h1>
+        <p>Recent newspaper headlines and a sourced view of historical disaster impacts.</p>
+      </div>
+      <span class="live-pill"><i aria-hidden="true"></i> Newspaper feed</span>
+    </section>
+
+    <section class="intel-stats" aria-label="Historical summary">
+      <article><span>Reported affected (annual sum)</span><strong>{{ "{:,}".format(historical.total_affected) }}</strong><small>2015–2020 sourced study rows; not unique people</small></article>
+      <article><span>Deaths reported</span><strong>{{ "{:,}".format(historical.total_deaths) }}</strong><small>Annual figures summed for 2015–2020</small></article>
+      <article><span>Estimated economic loss</span><strong>${{ "{:.2f}".format(historical.total_loss_usd_thousands / 1000000) }}B</strong><small>US dollars, study estimate</small></article>
+    </section>
+
+    <section class="intel-panel" aria-labelledby="news-heading">
+      <div class="intel-panel-heading">
+        <div><p class="eyebrow form-eyebrow">LATEST COVERAGE</p><h2 id="news-heading">Disaster-related headlines</h2></div>
+        <span class="intel-muted">Feed refreshes every 15 minutes</span>
+      </div>
+      {% if news %}
+        <div class="news-list">
+          {% for item in news %}
+            <article class="news-item">
+              <a class="news-image-link" href="{{ item.link }}" target="_blank" rel="noopener noreferrer" aria-label="Read {{ item.title }}">
+                <img class="news-image" src="{{ item.image or url_for('static', filename='images/disaster-response.jpg') }}" alt="" loading="lazy" onerror="this.onerror=null;this.src='{{ url_for('static', filename='images/disaster-response.jpg') }}'">
+              </a>
+              <div class="news-meta"><span>{{ item.source }}</span><time>{{ item.published }}</time></div>
+              <h3><a href="{{ item.link }}" target="_blank" rel="noopener noreferrer">{{ item.title }}</a></h3>
+              <a class="news-read" href="{{ item.link }}" target="_blank" rel="noopener noreferrer">Read at {{ item.source }} <span aria-hidden="true">↗</span></a>
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="news-empty">
+          <strong>No headlines are available right now.</strong>
+          <p>The newspaper feeds may be temporarily unavailable. Try again later or visit the sources directly.</p>
+          <div>{% for source, url in [("bdnews24.com", "https://bdnews24.com"), ("The Daily Star", "https://www.thedailystar.net")] %}<a href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ source }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</div>
+        </div>
+      {% endif %}
+      {% if available_news_sources %}<p class="feed-credit">Connected feeds: {{ available_news_sources|join(', ') }}. Headlines link to the publisher; articles remain on their original sites.</p>{% endif %}
+    </section>
+
+    <section class="intel-panel map-panel" aria-labelledby="map-heading">
+      <div class="intel-panel-heading">
+        <div><p class="eyebrow form-eyebrow">BANGLADESH RESPONSE MAP</p><h2 id="map-heading">Active alerts and listed shelters</h2></div>
+      </div>
+      <div class="map-legend"><span><i class="legend-alert"></i> Active alert (district point)</span><span><i class="legend-shelter"></i> Shelter (saved coordinates)</span></div>
+      {% if map_points %}<div id="disaster-map" role="region" aria-label="Map of Bangladesh disaster alerts and shelters"></div>
+      {% else %}<p class="map-empty">No active alerts with district coordinates or shelters with saved map coordinates are available yet.</p>{% endif %}
+      <p class="map-disclaimer">Alert markers use the matching district's saved coordinates as an approximate location. Shelter markers use their stored coordinates. OpenStreetMap map data.</p>
+    </section>
+
+    <section class="intel-panel history-panel" aria-labelledby="history-heading">
+      <div class="intel-panel-heading">
+        <div><p class="eyebrow form-eyebrow">HISTORICAL IMPACT</p><h2 id="history-heading">Year by year: 2015–2026</h2></div>
+      </div>
+      <p class="history-intro">The chart shows reported people affected for 2015–2020 from the UN Bangladesh multi-hazard analysis; 2018 has no annual impact row in that source and is not treated as zero. For 2021–2026, the table below lists individual sourced event snapshots because the same source does not provide comparable annual totals for those years. Event snapshots may use different reporting methods and should not be compared as a continuous series.</p>
+      <div class="history-chart" role="img" aria-label="Bar chart of people affected by major disasters, 2014 to 2020">
+        {% for row in historical.years %}
+          <div class="history-row">
+            <strong class="history-year">{{ row.year }}</strong>
+            <div class="history-bar-wrap">
+              <div class="history-bar" style="width: {{ row.affected_percent }}%"></div>
+              <span>{{ "{:,}".format(row.affected) }} affected</span>
+            </div>
+            <span class="history-deaths">{{ "{:,}".format(row.deaths) }} deaths</span>
+          </div>
+        {% endfor %}
+      </div>
+      <div class="history-table-wrap">
+        <table class="history-table">
+          <thead><tr><th>Year</th><th>Major events listed in the report</th><th>Displaced</th><th>Estimated loss (USD)</th></tr></thead>
+          <tbody>
+          {% for row in historical.years %}
+            <tr>
+              <th scope="row">{{ row.year }}</th>
+              <td>{{ row.events|join('; ') }}</td>
+              <td>{{ "{:,}".format(row.displaced) }}</td>
+              <td>${{ "{:,}".format(row.loss_usd_thousands * 1000) }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="source-note">Sources: <a href="{{ historical.history_source }}" target="_blank" rel="noopener noreferrer">UN Bangladesh, Multi-Hazard Risk Analysis (2014–2020)</a> for annual impact; <a href="{{ historical.events_source }}" target="_blank" rel="noopener noreferrer">UN Bangladesh, Financial Flow Analysis</a> for event names. Figures are historical estimates, not live counts.</p>
+      <div class="history-table-wrap snapshot-table-wrap">
+        <table class="history-table snapshot-table">
+          <caption>Selected sourced events, 2021–2026</caption>
+          <thead><tr><th>Year</th><th>Hazard / event</th><th>Reported impact</th><th>Source</th></tr></thead>
+          <tbody>{% for row in historical.recent_years %}<tr><th scope="row">{{ row.year }}</th><td>{{ row.event }}</td><td>{{ row.impact }}</td><td><a href="{{ row.source }}" target="_blank" rel="noopener noreferrer">{{ row.source_label }}</a></td></tr>{% endfor %}</tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="dashboard-footer">
+      <span>SURAKSHA &copy; 2026 · Bangladesh disaster information</span>
+      <nav aria-label="Footer links"><a href="https://github.com/PronoyPramanick/CSE471-ACDIP" target="_blank" rel="noopener noreferrer">GitHub</a><a href="mailto:surakhabd@gmail.com">Project email</a><a href="{{ url_for('dashboard') }}#about">About</a><a href="{{ url_for('dashboard') }}#contact-title">Contact</a><a href="#privacy-note">Privacy Policy</a></nav>
+      <p id="privacy-note">This page shows public headlines and aggregate disaster information. Shelter and alert locations are shown only when project records contain usable coordinates.</p>
+      <p>For immediate alerts, follow official Bangladesh Meteorological Department and government advisories.</p>
+    </footer>
+  </main>
+  {% if map_points %}
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const mapPoints = {{ map_points|tojson }};
+    const map = L.map('disaster-map');
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 18, attribution: '&copy; OpenStreetMap contributors'}).addTo(map);
+    const bounds = [];
+    mapPoints.forEach(point => {
+      const alert = point.kind === 'alert';
+      const marker = L.circleMarker([point.lat, point.lng], {radius: alert ? 9 : 7, color: alert ? '#bd3846' : '#12805f', fillColor: alert ? '#e85461' : '#24a879', fillOpacity: .9, weight: 2}).addTo(map);
+      const box = document.createElement('div');
+      const title = document.createElement('strong'); title.textContent = point.name;
+      const area = document.createElement('div'); area.textContent = point.area || '';
+      const type = document.createElement('div'); type.textContent = alert ? `${point.severity.toUpperCase()} ${point.category}` : 'Shelter';
+      box.append(title, area, type); marker.bindPopup(box); bounds.push([point.lat, point.lng]);
+    });
+    if (bounds.length === 1) map.setView([23.685, 90.3563], 6); else map.fitBounds(bounds, {padding: [25, 25], maxZoom: 8});
+  </script>
+  {% endif %}
+  <script src="{{ url_for('static', filename='theme.js') }}" data-authenticated="{{ 'true' if session.get('user_id') or session.get('volunteer_id') else 'false' }}" data-logout-url="{{ url_for('logout') }}" data-account-role="{{ session.get('user_role') or ('Volunteer' if session.get('volunteer_id') else 'Citizen') }}"></script>
+</body>
+</html>
