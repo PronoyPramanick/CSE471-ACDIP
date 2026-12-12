@@ -7,6 +7,7 @@
   <title>{% block title %}Shelters{% endblock %} | SURAKSHA</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='login.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='shelters.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='theme.css') }}">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 </head>
 <body class="dashboard-page">
@@ -54,5 +55,6 @@
     <footer class="dashboard-footer">SURAKSHA shelter information. Always confirm with local authorities before travelling.</footer>
   </main>
   {% block scripts %}{% endblock %}
+  <script src="{{ url_for('static', filename='theme.js') }}" data-authenticated="{{ 'true' if session.get('user_id') or session.get('volunteer_id') else 'false' }}" data-logout-url="{{ url_for('logout') }}" data-account-role="{{ session.get('user_role') or ('Volunteer' if session.get('volunteer_id') else 'Citizen') }}"></script>
 </body>
 </html>

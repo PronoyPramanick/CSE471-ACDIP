@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d2435">
+  <title>Missing &amp; Found Persons | SURAKSHA</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='login.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='person_reports.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='theme.css') }}"></head>
+<body class="dashboard-page">
+  <main class="dashboard-shell person-shell person-directory-shell">
+    <section class="person-hero person-directory-hero">
+      <div>
+        <p class="person-kicker"><span></span> LIVE INCIDENT ROSTER <i>|</i> SURAKSHA RESPONSE</p>
+        <h1>Missing &amp; Found Persons Directory</h1>
+        <p>Search reports or file a missing/found person notice. New reports appear right after submission.</p>
+      </div>
+      <div class="person-actions">
+        <a class="person-button dashboard-return-button" href="{{ url_for('dashboard') }}">Dashboard</a>
+        <a class="person-button missing-button" href="{{ url_for('person_reports.submit', report_type='missing') }}">♙ Report Missing Person</a>
+        <a class="person-button found-button" href="{{ url_for('person_reports.submit', report_type='found') }}">♧ Report Found Person</a>
+      </div>
+    </section>
+
+    <form class="directory-filter" method="post" action="{{ url_for('person_reports.search_person') }}">
+      <input type="hidden" name="csrf_token" value="{{ person_report_csrf_token() }}">
+      <div class="directory-tabs" role="radiogroup" aria-label="Report type">
+        <label class="directory-tab"><input type="radio" name="report_type" value="ALL" {{ 'checked' if report_type == 'ALL' }}><span>All Records <b>{{ counts.ALL }}</b></span></label>
+        <label class="directory-tab"><input type="radio" name="report_type" value="MISSING" {{ 'checked' if report_type == 'MISSING' }}><span><i class="dot missing-dot"></i> Missing <b>{{ counts.MISSING }}</b></span></label>
+        <label class="directory-tab"><input type="radio" name="report_type" value="FOUND" {{ 'checked' if report_type == 'FOUND' }}><span><i class="dot found-dot"></i> Found <b>{{ counts.FOUND }}</b></span></label>
+      </div>
+      <label class="directory-district"><span class="sr-only">District</span>
+        <select name="district_id">
+          <option value="">All districts</option>
+          {% for area in areas %}<option value="{{ area.id }}" {{ 'selected' if district_id == area.id|string }}>{{ area.area_name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="directory-query"><span class="sr-only">Search reports</span><input name="q" type="search" maxlength="150" placeholder="Search by name, age, clothes, location..." value="{{ person_search_query|default('') }}"></label>
+      <button class="directory-search-button" type="submit" aria-label="Search reports">⌕</button>
+    </form>
+
+    {% if reports or search_done or person_search_message %}
+    <section class="public-reports directory-results" aria-labelledby="public-reports-title">
+      <div class="public-reports-heading"><div><h2 id="public-reports-title">{% if search_done %}Search results{% else %}Reports{% endif %}</h2></div>{% if reports %}<span>{{ reports|length }} shown</span>{% endif %}</div>
+      {% if person_search_message %}<p class="public-reports-empty" role="status">{{ person_search_message }}</p>
+      {% elif reports %}
+        <div class="public-report-list">
+          {% for report in reports %}
+            <article class="public-report-row">
+              <span class="public-report-mark {{ 'missing' if report.report_type == 'MISSING' else 'found' }}" aria-hidden="true">{{ '!' if report.report_type == 'MISSING' else '✓' }}</span>
+              <div class="public-report-details">
+                <div class="public-report-title"><strong>{{ report.person_name or ('Missing person' if report.report_type == 'MISSING' else 'Found person') }}</strong><span class="report-type-pill">{{ 'Missing report' if report.report_type == 'MISSING' else 'Found report' }}</span><span class="{{ 'found-status' if report.report_status == 'FOUND' else ('active-status' if report.report_status == 'PENDING' else 'verified-status') }}">{{ 'Found' if report.report_status == 'FOUND' else ('Active' if report.report_status == 'PENDING' else 'Verified') }}</span></div>
+                <p>{% if report.approximate_age is not none %}Age {{ report.approximate_age }} · {% endif %}{{ report.area.area_name if report.area else 'Bangladesh' }} · {{ report.last_seen_or_found_location }}</p>
+                <small>{{ 'Last seen' if report.report_type == 'MISSING' else 'Found' }} {{ report.incident_at.strftime('%d %b %Y') if report.incident_at else report.submitted_at.strftime('%d %b %Y') }}</small>
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="public-reports-empty">No reports match those filters.</p>
+      {% endif %}
+    </section>
+    {% endif %}
+  </main>
+<script src="{{ url_for('static', filename='theme.js') }}" data-authenticated="{{ 'true' if session.get('user_id') or session.get('volunteer_id') else 'false' }}" data-logout-url="{{ url_for('logout') }}" data-account-role="{{ session.get('user_role') or ('Volunteer' if session.get('volunteer_id') else 'Citizen') }}"></script></body>
+</html>

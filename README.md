@@ -7,7 +7,7 @@ SURAKSHA is a disaster management platform for sharing emergency information and
 
 ## Current project status
 
-The Flask app has login, registration, a disaster alert dashboard, logout, and a PostgreSQL connection check. Registration supports `citizen` and `volunteer` accounts. Administrators can publish and resolve alerts; signed-in users can view active alerts. The shared Neon database currently contains the 46 tables from the corrected ERD.
+The Flask app has login, registration, a disaster alert dashboard, logout, and a PostgreSQL connection check. Registration supports `citizen` and `volunteer` accounts. Administrators can publish and resolve alerts; signed-in users can view active alerts. Missing and found reports use the existing ERD tables. Active reports appear publicly as soon as they are submitted; authorized staff can update a missing report to found. Reporter contacts, photos, report notes, and possible matches remain restricted to authorized staff. The shared Neon database currently contains the 46 tables from the corrected ERD.
 
 Several platform areas are still under development. The current login code uses the legacy `users` table; it does not yet authenticate against the ERD's `staff_users` and `staff_roles` tables. Public admin registration is disabled. Repository migrations create the app's legacy `users` table and its `app_disaster_alerts` dashboard table; they do not create the 46 ERD tables in a brand-new database.
 
@@ -122,6 +122,10 @@ python -m flask --app app db upgrade
 
 Signed-in citizens, volunteers, and administrators can view active alerts at `/dashboard`. Administrators can publish alerts with a type, severity, location, and safety details, then mark them resolved. Alerts are stored in `app_disaster_alerts`; this app-owned table is separate from the corrected ERD tables.
 
+### Missing & Found person reporting
+
+Public reporting starts at `/person-reports/`; submit a missing-person report at `/person-reports/new/missing` or a found-person report at `/person-reports/new/found`. Reports, contact methods, and uploaded photos are private and are not listed publicly. Authorized administrators review reports at `/person-reports/staff` and can generate possible matches based on age, report time, location, and physical-description terms. Suggestions stay unverified until staff review. The staff workflow requires an identity check before recording reunification and a separate safe-recipient/guardian check. Private photos are stored under the ignored `instance/person_report_photos` directory and served only through the staff-only route.
+
 ## Working with the shared Neon database
 
 All developers using the same Neon database see the same database records. Coordinate before changing or deleting shared data. Do not run `flask db downgrade` against the shared database unless the project owner has reviewed the change.
@@ -145,6 +149,7 @@ Before pushing, check `git status` and make sure `.env` is not listed.
 
 ```text
 app.py                  Flask app, routes, and current user model
+missing_found.py        Private missing/found report and staff match workflow
 migrations/             Alembic configuration and database migrations
 templates/              Jinja HTML pages
 static/                 CSS, images, and other static assets

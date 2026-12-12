@@ -22,6 +22,7 @@ from flask import (Blueprint, abort, flash, redirect, render_template, request,
 from sqlalchemy import Uuid, or_
 from sqlalchemy.orm import contains_eager
 
+from damage import Area as AdministrativeArea
 from extensions import db
 
 shelters_bp = Blueprint("shelters", __name__)
@@ -47,20 +48,6 @@ def utcnow():
 
 # ---- Models (column names follow SURAKSHA_Database_Schema_Corrected.pdf) --
 SMALLINT = db.SmallInteger().with_variant(db.Integer(), "sqlite")
-
-
-class AdministrativeArea(db.Model):
-    __tablename__ = "administrative_areas"
-
-    id = db.Column(Uuid, primary_key=True, default=uuid.uuid4)
-    parent_area_id = db.Column(Uuid, db.ForeignKey("administrative_areas.id"))
-    area_name = db.Column(db.String(150), nullable=False)
-    area_type = db.Column(db.String(30))
-    area_code = db.Column(db.String(50), unique=True)
-    latitude = db.Column(db.Numeric(9, 6))
-    longitude = db.Column(db.Numeric(9, 6))
-    is_active = db.Column(db.Boolean, default=True)
-    created_at = db.Column(db.DateTime(timezone=True), default=utcnow)
 
 
 class Shelter(db.Model):

@@ -4,9 +4,10 @@ from email.message import EmailMessage
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-from flask import Blueprint, current_app, flash, redirect, render_template, request, session, url_for
+from flask import Blueprint, current_app, flash, redirect, render_template, request, session, send_from_directory, url_for
 from itsdangerous import BadData, URLSafeTimedSerializer
 from werkzeug.security import check_password_hash, generate_password_hash
+from werkzeug.utils import secure_filename
 
 from damage import Area, Report, Col, Str, Time, check_csrf, current_staff, fk, now, pk, staff_only
 from extensions import db
@@ -22,6 +23,9 @@ class Application(db.Model):
     full_name, email, phone = Col(Str(150)), Col(Str(255)), Col(Str(30))
     address_text, area_id = Col(db.Text), fk("administrative_areas.id")
     relevant_skills, areas_of_interest = Col(db.Text), Col(db.Text)
+    identification_type = Col(Str(30))
+    identification_pdf = Col(Str(255))
+    profile_photo = Col(Str(255))
     application_status = Col(Str(20), default="PENDING", nullable=False)
     reviewer_notes = Col(db.Text)
     reviewed_by, reviewed_at = fk("staff_users.id"), Col(Time)
@@ -91,19 +95,80 @@ def apply():
                       relevant_skills=1000, areas_of_interest=1000)
         area = next((a for a in areas if str(a.id) == f.get("area_id")), None)
         email = f.get("email", "").lower()
-        if any(not f.get(k) or len(f[k]) > n for k, n in limits.items()) or not area or "@" not in email:
+        id_type = f.get("identification_type", "")
+        id_pdf = request.files.get("identification_pdf")
+        photo = request.files.get("profile_photo")
+        if (any(not f.get(k) or len(f[k]) > n for k, n in limits.items()) or not area
+                or "@" not in email or id_type not in {"passport", "nid", "birth_certificate"}
+                or not id_pdf or not id_pdf.filename or not photo or not photo.filename):
             error = "Fill in every field with a valid value."
+        elif not _valid_upload(id_pdf, {"pdf"}, b"%PDF-"):
+            error = "Identification document must be a PDF file (maximum 5 MB)."
+        elif not _valid_image(photo):
+            error = "Upload a JPG, PNG, or WebP volunteer photo (maximum 5 MB)."
         elif Application.query.filter(Application.email == email,
                                       Application.application_status != "REJECTED").first():
             error = "An application with this email is already pending or approved."
         else:
+            id_name = _save_private_upload(id_pdf, "identification")
+            photo_name = _save_private_upload(photo, "photo")
             item = Application(reference_code=f"VOL-{secrets.token_hex(5).upper()}", area_id=area.id,
-                               **{k: f[k] for k in limits if k != "email"}, email=email)
+                               **{k: f[k] for k in limits if k != "email"}, email=email,
+                               identification_type=id_type, identification_pdf=id_name,
+                               profile_photo=photo_name)
             db.session.add(item)
             db.session.commit()
             flash(f"Application sent. Status: Pending. Reference: {item.reference_code}")
             return redirect(url_for("volunteer.apply"))
     return render_template("volunteer/apply.html", areas=areas, error=error)
+
+
+def _upload_bytes(upload):
+    upload.stream.seek(0, os.SEEK_END)
+    size = upload.stream.tell()
+    upload.stream.seek(0)
+    return size
+
+
+def _valid_upload(upload, extensions, signature):
+    name = secure_filename(upload.filename or "")
+    valid_name = name.rsplit(".", 1)[-1].lower() in extensions
+    valid_size = _upload_bytes(upload) <= 5 * 1024 * 1024
+    valid_signature = upload.stream.read(len(signature)) == signature
+    upload.stream.seek(0)
+    return valid_name and valid_size and valid_signature
+
+
+def _valid_image(upload):
+    name = secure_filename(upload.filename or "")
+    extension = name.rsplit(".", 1)[-1].lower()
+    if extension not in {"jpg", "jpeg", "png", "webp"} or _upload_bytes(upload) > 5 * 1024 * 1024:
+        return False
+    signature = upload.stream.read(12)
+    upload.stream.seek(0)
+    return (signature.startswith(b"\xff\xd8\xff") if extension in {"jpg", "jpeg"}
+            else signature.startswith(b"\x89PNG\r\n\x1a\n") if extension == "png"
+            else signature.startswith(b"RIFF") and signature[8:12] == b"WEBP")
+
+
+def _save_private_upload(upload, prefix):
+    ext = secure_filename(upload.filename).rsplit(".", 1)[-1].lower()
+    filename = f"{prefix}-{uuid.uuid4().hex}.{ext}"
+    folder = os.path.join(current_app.instance_path, "private_volunteer_uploads")
+    os.makedirs(folder, exist_ok=True)
+    upload.save(os.path.join(folder, filename))
+    return filename
+
+
+@bp.route("/staff/volunteers/<uuid:app_id>/files/<kind>")
+@staff_only
+def private_file(app_id, kind):
+    item = db.get_or_404(Application, app_id)
+    filename = {"identification": item.identification_pdf, "photo": item.profile_photo}.get(kind)
+    if not filename:
+        return "File not found", 404
+    return send_from_directory(os.path.join(current_app.instance_path, "private_volunteer_uploads"),
+                               filename, as_attachment=(kind == "identification"))
 
 
 @bp.route("/staff/volunteers")

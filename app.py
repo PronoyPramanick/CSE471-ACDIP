@@ -1,16 +1,18 @@
 import os
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import click
 from dotenv import load_dotenv
 from flask import Flask, flash, redirect, render_template, request, session, url_for
 from flask_migrate import Migrate
-from sqlalchemy import URL, text
+from sqlalchemy import URL, case, func, or_, text
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from damage import bp as damage_bp
+from damage import Area, bp as damage_bp
+from missing_found import bp as person_reports_bp
 from volunteer import bp as volunteer_bp
 from extensions import db
+from disaster_intel import historical_dashboard_data, recent_disaster_news
 
 load_dotenv()
 
@@ -43,7 +45,7 @@ db.init_app(app)
 migrate = Migrate(app, db)
 
 # Shelter Locator + Shelter Facilities Information (see shelters.py)
-from shelters import shelters_bp  # noqa: E402
+from shelters import Shelter, shelters_bp  # noqa: E402
 
 app.register_blueprint(shelters_bp)
 
@@ -86,6 +88,7 @@ class DisasterAlert(db.Model):
     )
 app.register_blueprint(damage_bp)
 app.register_blueprint(volunteer_bp)
+app.register_blueprint(person_reports_bp)
 
 
 @app.route("/", methods=["GET", "POST"])
@@ -191,19 +194,103 @@ def register():
 def dashboard():
     if "user_id" not in session:
         return redirect(url_for("login"))
-    active_alert_count = DisasterAlert.query.filter_by(is_active=True).count()
-    alerts = (
-        DisasterAlert.query.filter_by(is_active=True)
-        .order_by(DisasterAlert.created_at.desc())
-        .limit(30)
+    active_alerts = DisasterAlert.query.filter_by(is_active=True)
+    recent_alerts = (
+        active_alerts.order_by(
+            case((DisasterAlert.severity == "critical", 0),
+                 (DisasterAlert.severity == "high", 1), else_=2),
+            DisasterAlert.created_at.desc(),
+        )
+        .limit(5)
         .all()
     )
+    recent_disaster_count = DisasterAlert.query.filter(
+        DisasterAlert.created_at >= datetime.utcnow() - timedelta(days=30)
+    ).count()
+    affected_locations = (
+        db.session.query(func.count(func.distinct(DisasterAlert.location)))
+        .filter(DisasterAlert.is_active.is_(True))
+        .scalar()
+    ) or 0
     return render_template(
         "dashboard.html",
+        active_alert_count=active_alerts.count(),
+        recent_disaster_count=recent_disaster_count,
+        affected_locations=affected_locations,
+        available_shelters=Shelter.query.count(),
+        recent_alerts=recent_alerts,
+    )
+
+
+@app.route("/alerts-dashboard")
+def alerts_dashboard():
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+    active_alert_count = DisasterAlert.query.filter_by(is_active=True).count()
+    search = request.args.get("q", "").strip()[:120]
+    severity = request.args.get("severity", "").lower()
+    category = request.args.get("category", "").lower()
+    if severity not in {"critical", "high", "moderate", "information"}:
+        severity = ""
+    if category not in {"cyclone", "flood", "fire", "landslide", "earthquake", "other"}:
+        category = ""
+    alerts_query = DisasterAlert.query.filter_by(is_active=True)
+    if search:
+        pattern = f"%{search}%"
+        alerts_query = alerts_query.filter(or_(
+            DisasterAlert.title.ilike(pattern),
+            DisasterAlert.location.ilike(pattern),
+            DisasterAlert.details.ilike(pattern),
+        ))
+    if severity:
+        alerts_query = alerts_query.filter(DisasterAlert.severity == severity)
+    if category:
+        alerts_query = alerts_query.filter(DisasterAlert.category == category)
+    result_count = alerts_query.count()
+    alerts = alerts_query.order_by(DisasterAlert.created_at.desc()).limit(30).all()
+    return render_template(
+        "alerts_dashboard.html",
         name=session.get("user_name", "there"),
         role=session.get("user_role", "citizen"),
         alerts=alerts,
         active_alert_count=active_alert_count,
+        result_count=result_count,
+        search=search,
+        selected_severity=severity,
+        selected_category=category,
+    )
+
+
+@app.route("/disaster-dashboard")
+def disaster_dashboard():
+    news, available_news_sources = recent_disaster_news()
+    areas = Area.query.filter(Area.latitude.is_not(None), Area.longitude.is_not(None)).all()
+    active_alerts = DisasterAlert.query.filter_by(is_active=True).order_by(
+        DisasterAlert.created_at.desc()).limit(50).all()
+    map_points = []
+    for shelter in Shelter.query.filter(
+            Shelter.latitude.is_not(None), Shelter.longitude.is_not(None)).all():
+        map_points.append({
+            "kind": "shelter", "name": shelter.shelter_name,
+            "area": shelter.area.area_name if shelter.area else "",
+            "lat": float(shelter.latitude), "lng": float(shelter.longitude),
+        })
+    for alert in active_alerts:
+        location = (alert.location or "").casefold()
+        area = next((a for a in areas if a.area_name and (
+            a.area_name.casefold() in location or location in a.area_name.casefold())), None)
+        if area:
+            map_points.append({
+                "kind": "alert", "name": alert.title, "area": area.area_name,
+                "category": alert.category, "severity": alert.severity,
+                "lat": float(area.latitude), "lng": float(area.longitude),
+            })
+    return render_template(
+        "disaster_dashboard.html",
+        news=news,
+        available_news_sources=available_news_sources,
+        historical=historical_dashboard_data(),
+        map_points=map_points,
     )
 
 
@@ -213,7 +300,7 @@ def create_alert():
         return redirect(url_for("login"))
     if session.get("user_role") != "admin":
         flash("Only administrators can publish disaster alerts.", "error")
-        return redirect(url_for("dashboard"))
+        return redirect(url_for("alerts_dashboard"))
 
     title = request.form.get("title", "").strip()
     category = request.form.get("category", "").strip().lower()
@@ -241,7 +328,7 @@ def create_alert():
         db.session.add(alert)
         db.session.commit()
         flash("Disaster alert published to the dashboard.", "success")
-    return redirect(url_for("dashboard"))
+    return redirect(url_for("alerts_dashboard"))
 
 
 @app.route("/alerts/<int:alert_id>/resolve", methods=["POST"])
@@ -250,14 +337,14 @@ def resolve_alert(alert_id):
         return redirect(url_for("login"))
     if session.get("user_role") != "admin":
         flash("Only administrators can resolve disaster alerts.", "error")
-        return redirect(url_for("dashboard"))
+        return redirect(url_for("alerts_dashboard"))
 
     alert = db.get_or_404(DisasterAlert, alert_id)
     alert.is_active = False
     alert.resolved_at = datetime.utcnow()
     db.session.commit()
     flash("Alert marked as resolved.", "success")
-    return redirect(url_for("dashboard"))
+    return redirect(url_for("alerts_dashboard"))
 
 
 @app.route("/logout", methods=["POST"])
