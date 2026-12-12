@@ -22,9 +22,13 @@ fk = lambda target, **kw: Col(db.ForeignKey(target), **kw)
 class Area(db.Model):
     __tablename__ = "administrative_areas"
     id = pk()
-    area_name = Col(Str(150))
-    area_type = Col(Str(30), nullable=False)
+    parent_area_id = fk("administrative_areas.id")
+    area_name = Col(Str(150), nullable=False)
+    area_type = Col(Str(30))
+    area_code = Col(Str(50), unique=True)
+    latitude, longitude = Col(db.Numeric(9, 6)), Col(db.Numeric(9, 6))
     is_active = Col(db.Boolean, default=True)
+    created_at = Col(Time, default=now)
 
 
 class Staff(db.Model):
