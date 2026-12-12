@@ -1,0 +1,7 @@
+{% extends "damage/base.html" %}{% block title %}Volunteers{% endblock %}{% block body %}<h1 class="h3">Volunteer application</h1>{% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
+<form method="post" class="panel row g-3"><input type="hidden" name="csrf" value="{{ csrf_token() }}">{% set f = request.form %}
+{% for n, label, type in [('full_name','Full name','text'),('email','Email','email'),('phone','Phone','tel'),('address_text','Address','text')] %}<label class="col-md-6">{{ label }}<input class="form-control" name="{{ n }}" type="{{ type }}" value="{{ f[n] }}" required></label>{% endfor %}
+<label class="col-12">District<select class="form-select" name="area_id" required><option value="">Choose one</option>{% for a in areas %}<option value="{{ a.id }}" {{ 'selected' if f.area_id==a.id|string }}>{{ a.area_name }}</option>{% endfor %}</select></label>
+<label class="col-12">Relevant skills<textarea class="form-control" name="relevant_skills" maxlength="1000" required>{{ f.relevant_skills }}</textarea></label>
+<label class="col-12">Areas of interest<textarea class="form-control" name="areas_of_interest" maxlength="1000" required>{{ f.areas_of_interest }}</textarea></label>
+<div class="col-12"><button class="btn btn-primary">Send application</button></div></form>{% endblock %}

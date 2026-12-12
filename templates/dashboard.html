@@ -120,5 +120,6 @@
     <footer class="dashboard-footer">SURAKSHA community updates</footer>
   </main>
 <p style="text-align:center"><a href="{{ url_for('damage.submit') }}">Report damage</a>{% if role == 'admin' %} | <a href="{{ url_for('damage.staff_list') }}">Review damage reports</a>{% endif %}</p>
+<p style="text-align:center"><a href="{{ url_for('volunteer.apply') }}">Become a volunteer</a>{% if role == 'admin' %} | <a href="{{ url_for('volunteer.staff_list') }}">Review volunteers</a>{% endif %}</p>
 </body>
 </html>
