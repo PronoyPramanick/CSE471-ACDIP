@@ -4,7 +4,10 @@ from datetime import datetime, timedelta
 
 import click
 from dotenv import load_dotenv
-from flask import Flask, flash, redirect, render_template, request, session, url_for
+from flask import (
+    Flask, flash, redirect, render_template,
+    request, session, url_for
+)
 from flask_migrate import Migrate
 from sqlalchemy import URL, case, func, or_, text
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -104,7 +107,90 @@ app.register_blueprint(damage_bp)
 app.register_blueprint(volunteer_bp)
 app.register_blueprint(person_reports_bp)
 
+    id = db.Column(db.Uuid(as_uuid=True), primary_key=True)
 
+    parent_area_id = db.Column(
+        db.Uuid(as_uuid=True),
+        db.ForeignKey("administrative_areas.id"),
+        nullable=True
+    )
+
+    area_name = db.Column(db.String(150), nullable=False)
+    area_type = db.Column(db.String(30), nullable=False)
+    area_code = db.Column(db.String(50), unique=True, nullable=True)
+
+    latitude = db.Column(db.Numeric(9, 6), nullable=True)
+    longitude = db.Column(db.Numeric(9, 6), nullable=True)
+
+    is_active = db.Column(db.Boolean, nullable=False, default=True)
+
+    created_at = db.Column(
+        db.DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc)
+    )
+
+
+# RESCUE REQUEST MODEL
+class RescueRequest(db.Model):
+    __tablename__ = "rescue_requests"
+
+    id = db.Column(
+        db.Uuid(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4
+    )
+
+    reference_code = db.Column(
+        db.String(30),
+        unique=True,
+        nullable=False
+    )
+
+    contact_name = db.Column(db.String(150), nullable=True)
+    contact_phone = db.Column(db.String(30), nullable=True)
+    contact_email = db.Column(db.String(255), nullable=True)
+
+    area_id = db.Column(
+        db.Uuid(as_uuid=True),
+        db.ForeignKey("administrative_areas.id"),
+        nullable=True
+    )
+
+    location_text = db.Column(db.String(500), nullable=False)
+    latitude = db.Column(db.Numeric(9, 6), nullable=True)
+    longitude = db.Column(db.Numeric(9, 6), nullable=True)
+
+    emergency_description = db.Column(db.Text, nullable=False)
+    people_affected = db.Column(db.Integer, nullable=True)
+    danger_details = db.Column(db.Text, nullable=True)
+
+    request_status = db.Column(
+        db.String(20),
+        nullable=False,
+        default="PENDING"
+    )
+
+    assigned_to = db.Column(db.Uuid(as_uuid=True), nullable=True)
+
+    submitted_at = db.Column(
+        db.DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc)
+    )
+
+    resolved_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    latest_public_update = db.Column(db.Text, nullable=True)
+
+    updated_at = db.Column(
+        db.DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc)
+    )
+
+
+# LOGIN
 @app.route("/", methods=["GET", "POST"])
 @app.route("/login", methods=["GET", "POST"])
 def login():
@@ -181,18 +267,28 @@ def register():
 
         if role not in {"citizen", "volunteer"}:
             flash("Choose Citizen or Volunteer to create an account.", "error")
+
         elif not name or not email or not phone or not password:
             flash("Fill in all required fields to continue.", "error")
+
         elif len(password) < 8:
             flash("Use a password with at least 8 characters.", "error")
+
         elif password != confirm_password:
             flash("The passwords do not match.", "error")
+
         elif role == "volunteer" and not volunteer_id:
             flash("Enter your volunteer ID to register as a volunteer.", "error")
+
         elif User.query.filter_by(email=email).first():
             flash("An account with this email already exists. Please sign in.", "error")
-        elif volunteer_id and User.query.filter_by(volunteer_id=volunteer_id).first():
+
+        elif (
+            volunteer_id
+            and User.query.filter_by(volunteer_id=volunteer_id).first()
+        ):
             flash("This volunteer ID is already linked to an account.", "error")
+
         else:
             user = User(
                 name=name,
@@ -200,7 +296,7 @@ def register():
                 phone=phone,
                 password_hash=generate_password_hash(password),
                 role=role,
-                volunteer_id=volunteer_id,
+                volunteer_id=volunteer_id
             )
 
             db.session.add(user)
