@@ -1,6 +1,9 @@
 """Module 2: Volunteer application, approval, notification and volunteer access."""
 import base64, json, os, secrets, uuid
+
+import click
 from email.message import EmailMessage
+from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
@@ -53,9 +56,10 @@ def signer():
 
 
 def gmail_send(to, subject, body):
+    """Send through the Gmail API. Returns (status, message_id, detail)."""
     keys = [os.getenv(f"GMAIL_{k}") for k in ("CLIENT_ID", "CLIENT_SECRET", "REFRESH_TOKEN")]
     if not all(keys):
-        return "PENDING", None
+        return "PENDING", None, "Gmail is not set up in .env yet."
     try:
         form = urlencode(dict(client_id=keys[0], client_secret=keys[1], refresh_token=keys[2],
                               grant_type="refresh_token")).encode()
@@ -68,10 +72,19 @@ def gmail_send(to, subject, body):
         req = Request("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", payload,
                       {"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
         with urlopen(req, timeout=10) as res:
-            return "SENT", json.load(res)["id"]
-    except (OSError, KeyError, ValueError):
-        current_app.logger.exception("Gmail send failed")
-        return "FAILED", None
+            return "SENT", json.load(res)["id"], ""
+    except HTTPError as err:
+        return "FAILED", None, f"Google replied: {err.read().decode(errors='replace')[:200]}"
+    except (OSError, KeyError, ValueError) as err:
+        return "FAILED", None, f"{type(err).__name__}: {err}"
+
+
+@bp.cli.command("gmail-test")
+@click.argument("to")
+def gmail_test(to):
+    """Send a test email: python -m flask --app app volunteer gmail-test you@gmail.com"""
+    status, _, detail = gmail_send(to, "SURAKSHA test email", "The Gmail API is working.")
+    click.echo(f"{status} {detail}")
 
 
 @bp.before_app_request
@@ -135,11 +148,13 @@ def decide(app_id):
             account = Account(application_id=item.id,
                               password_hash=generate_password_hash(secrets.token_urlsafe(32)))
             db.session.add(account)
-        link = url_for("volunteer.set_password", _external=True,
+        path = url_for("volunteer.set_password",
                        token=signer().dumps([str(item.id), account.password_hash[-16:]]))
+        base = os.getenv("BASE_URL", "").rstrip("/")
+        link = base + path if base else request.host_url.rstrip("/") + path
         body += f"\n\nSet your password within 3 days:\n{link}"
     subject = "SURAKSHA volunteer application"
-    status, message_id = gmail_send(item.email, subject, body)
+    status, message_id, detail = gmail_send(item.email, subject, body)
     # The password link is a secret, so it is not stored in the log.
     db.session.add(Notification(
         volunteer_application_id=item.id, recipient_name=item.full_name, recipient_email=item.email,
@@ -149,7 +164,7 @@ def decide(app_id):
     db.session.commit()
     flash(f"{item.full_name}: {item.application_status.title()}. Email status: {status.title()}.")
     if status != "SENT":
-        flash(f"Email was not sent. Tell {item.email} yourself. {link or ''}")
+        flash(f"Email was not sent ({detail}) Tell {item.email} yourself. {link or ''}")
     return redirect(url_for("volunteer.staff_list", status=item.application_status))
 
 
