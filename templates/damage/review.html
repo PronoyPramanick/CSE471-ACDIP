@@ -1,0 +1,8 @@
+{% extends "damage/base.html" %}{% block body %}<h1 class="h3">{{ r.reference_code }}</h1>
+<div class="panel mb-3"><p><strong>{{ r.damage_type }}</strong> at {{ r.location_text }}</p><p>{{ r.description }}</p><p class="mb-0">Contact: {{ r.reporter_name or '-' }}, {{ r.reporter_phone or '-' }}, {{ r.reporter_email or '-' }}</p>
+{% for p in r.photos %}<img class="img-thumbnail mt-2" style="max-width:220px" alt="Damage photo {{ loop.index }}" src="{{ url_for('damage.photo', photo_id=p.id) }}">{% endfor %}</div>
+<form method="post" class="panel row g-3 mb-3"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<label class="col-md-6">Status<select class="form-select" name="status">{% for s in statuses %}<option {{ 'selected' if r.report_status==s }}>{{ s }}</option>{% endfor %}</select></label>
+<label class="col-md-6">Severity<select class="form-select" name="severity"><option value="">Not set</option>{% for s in severities %}<option {{ 'selected' if r.severity==s }}>{{ s }}</option>{% endfor %}</select></label>
+<label class="col-12">Verification note<textarea class="form-control" name="note" maxlength="2000">{{ r.verification_notes or '' }}</textarea></label><div class="col-12"><button class="btn btn-primary">Save review</button></div></form>
+<h2 class="h5">History</h2>{% for h in history %}<p>{{ h.changed_at.strftime('%d %b %Y %H:%M') }} UTC: {{ h.old_status }} to {{ h.new_status }}. {{ h.note }}</p>{% else %}<p>Not reviewed yet.</p>{% endfor %}{% endblock %}
