@@ -36,6 +36,7 @@
 
     <nav class="sh-nav" aria-label="Shelter pages">
       <a href="{{ url_for('shelters.shelter_list') }}" class="{{ 'active' if request.endpoint == 'shelters.shelter_list' }}">Shelter locator</a>
+      <a href="{{ url_for('shelters.facilities_overview') }}" class="{{ 'active' if request.endpoint in ('shelters.facilities_overview', 'shelters.compare') }}">Compare facilities</a>
       {% if session.get('user_role') == 'admin' %}
         <a href="{{ url_for('shelters.staff_list') }}" class="{{ 'active' if request.endpoint and request.endpoint.startswith('shelters.staff') }}">Manage shelters (staff)</a>
       {% endif %}
