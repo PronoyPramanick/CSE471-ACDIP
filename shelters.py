@@ -1,7 +1,7 @@
-"""Shelter & Evacuation module: Shelter Locator.
+"""Shelter & Evacuation module: Shelter Locator + Shelter Facilities Information.
 
 Maps onto the ERD tables that already exist in the shared Neon database
-(administrative_areas, shelters).
+(administrative_areas, shelters, shelter_facilities, shelter_facility_status).
 NO migration is needed for these tables, and you must NOT run
 `flask db migrate` expecting it to create them: they are already in the DB.
 
@@ -29,6 +29,14 @@ shelters_bp = Blueprint("shelters", __name__)
 # ---- Settings you may want to tweak -------------------------------------
 STAFF_ROLE = "admin"          # session["user_role"] value allowed to edit shelters
 STALE_AFTER = timedelta(hours=72)   # older than this -> "may be out of date"
+MAX_COMPARE = 4
+DEFAULT_FACILITIES = [
+    ("Drinking water", "Safe drinking water is available"),
+    ("Toilets", "Working toilets are available"),
+    ("Electricity", "Electricity or backup power is available"),
+    ("Accessibility support", "Ramps or help for people with disabilities and the elderly"),
+    ("Medical assistance", "First aid or medical staff on site"),
+]
 STATUS_VERIFIED = "verified"
 STATUS_UNVERIFIED = "unverified"
 
@@ -38,6 +46,9 @@ def utcnow():
 
 
 # ---- Models (column names follow SURAKSHA_Database_Schema_Corrected.pdf) --
+SMALLINT = db.SmallInteger().with_variant(db.Integer(), "sqlite")
+
+
 class AdministrativeArea(db.Model):
     __tablename__ = "administrative_areas"
 
@@ -83,6 +94,25 @@ class Shelter(db.Model):
     )
 
     area = db.relationship(AdministrativeArea)
+
+
+class ShelterFacility(db.Model):
+    __tablename__ = "shelter_facilities"
+
+    id = db.Column(SMALLINT, primary_key=True, autoincrement=True)
+    facility_name = db.Column(db.String(100), nullable=False, unique=True)
+    description = db.Column(db.Text)
+
+
+class ShelterFacilityStatus(db.Model):
+    __tablename__ = "shelter_facility_status"
+
+    shelter_id = db.Column(Uuid, db.ForeignKey("shelters.id"), primary_key=True)
+    facility_id = db.Column(SMALLINT, db.ForeignKey("shelter_facilities.id"), primary_key=True)
+    is_available = db.Column(db.Boolean, nullable=False, default=False)
+    notes = db.Column(db.Text)
+    last_checked_at = db.Column(db.DateTime(timezone=True))
+    updated_by = db.Column(Uuid)  # FK to staff_users.id; NULL for now (see Shelter.managed_by)
 
 
 # ---- Helpers --------------------------------------------------------------
@@ -136,6 +166,21 @@ def _shelter_query(area_id=None, text=None):
     return query
 
 
+def _facility_data(shelters):
+    """(facilities, {(shelter_id, facility_id): status}, {shelter_id: latest last_checked_at})"""
+    facilities = ShelterFacility.query.order_by(ShelterFacility.id).all()
+    ids = [s.id for s in shelters]
+    statuses = (ShelterFacilityStatus.query.filter(ShelterFacilityStatus.shelter_id.in_(ids)).all()
+                if ids else [])
+    by_key = {(st.shelter_id, st.facility_id): st for st in statuses}
+    latest = {}
+    for st in statuses:
+        ts = _aware(st.last_checked_at)
+        if ts and (st.shelter_id not in latest or ts > latest[st.shelter_id]):
+            latest[st.shelter_id] = ts
+    return facilities, by_key, latest
+
+
 def _csrf_token():
     if "shelter_csrf" not in session:
         session["shelter_csrf"] = secrets.token_urlsafe(24)
@@ -180,15 +225,46 @@ def shelter_list():
 @shelters_bp.route("/shelters/<uuid:shelter_id>")
 def shelter_detail(shelter_id):
     shelter = db.get_or_404(Shelter, shelter_id)
-    return render_template("shelters/detail.html", s=shelter)
+    facilities, by_key, latest = _facility_data([shelter])
+    return render_template("shelters/detail.html", s=shelter, facilities=facilities,
+                           by_key=by_key, last_checked=latest.get(shelter.id))
 
 
-# ---- Staff: manage shelters ----------------------------------------------
+# ---- Public: Shelter Facilities Information ------------------------------
+@shelters_bp.route("/shelters/facilities")
+def facilities_overview():
+    area_id = _parse_uuid(request.args.get("district"))
+    shelters = _shelter_query(area_id).all()
+    facilities, by_key, latest = _facility_data(shelters)
+    return render_template("shelters/facilities.html", shelters=shelters, facilities=facilities,
+                           by_key=by_key, latest=latest, districts=_districts(),
+                           sel_district=str(area_id) if area_id else "", max_compare=MAX_COMPARE)
+
+
+@shelters_bp.route("/shelters/compare")
+def compare():
+    ids = []
+    for raw in request.args.getlist("ids"):
+        parsed = _parse_uuid(raw)
+        if parsed and parsed not in ids:
+            ids.append(parsed)
+    ids = ids[:MAX_COMPARE]
+    shelters = _shelter_query().filter(Shelter.id.in_(ids)).all() if ids else []
+    if len(shelters) < 2:
+        flash(f"Select between 2 and {MAX_COMPARE} shelters to compare.", "error")
+        return redirect(url_for("shelters.facilities_overview"))
+    facilities, by_key, latest = _facility_data(shelters)
+    return render_template("shelters/compare.html", shelters=shelters, facilities=facilities,
+                           by_key=by_key, latest=latest)
+
+
+# ---- Staff: manage shelters & facilities ---------------------------------
 @shelters_bp.route("/staff/shelters")
 @staff_required
 def staff_list():
     shelters = _shelter_query().all()
-    return render_template("shelters/staff_list.html", shelters=shelters)
+    _, _, latest = _facility_data(shelters)
+    return render_template("shelters/staff_list.html", shelters=shelters, latest=latest)
 
 
 def _decimal_coord(raw, low, high, label, errors):
@@ -263,6 +339,29 @@ def staff_form(shelter_id=None):
     return render_template("shelters/staff_form.html", s=shelter, areas=areas, form=form)
 
 
+@shelters_bp.route("/staff/shelters/<uuid:shelter_id>/facilities", methods=["GET", "POST"])
+@staff_required
+def staff_facilities(shelter_id):
+    shelter = db.get_or_404(Shelter, shelter_id)
+    facilities, by_key, _ = _facility_data([shelter])
+    if request.method == "POST":
+        now = utcnow()
+        for facility in facilities:
+            note = request.form.get(f"note_{facility.id}", "").strip()[:500]
+            available = f"avail_{facility.id}" in request.form
+            status = by_key.get((shelter.id, facility.id))
+            if status is None:
+                status = ShelterFacilityStatus(shelter_id=shelter.id, facility_id=facility.id)
+                db.session.add(status)
+            status.is_available, status.notes = available, note or None
+            status.last_checked_at = now
+        db.session.commit()
+        flash("Facility information saved and marked as checked now.", "success")
+        return redirect(url_for("shelters.staff_list"))
+    return render_template("shelters/staff_facilities.html", s=shelter, facilities=facilities,
+                           by_key=by_key)
+
+
 # ---- CLI: flask --app app shelters seed ----------------------------------
 SAMPLE_SHELTERS = [
     # name, upazila/address, district, lat, lng, phone, total capacity
@@ -279,13 +378,14 @@ def _slug(text):
 
 
 @shelters_bp.cli.command("seed")
-@click.option("--sample-data", is_flag=True, help="Add clearly-labelled [SAMPLE] shelters for demos.")
+@click.option("--sample-data", is_flag=True, help="Also add clearly-labelled [SAMPLE] shelters for demos.")
 @click.option("--remove-sample", is_flag=True, help="Delete the [SAMPLE] shelters (and unused SAMPLE areas).")
 def seed(sample_data, remove_sample):
-    """Optional demo data for the Shelter Locator. Safe to re-run."""
+    """Add the 5 standard facility types (safe to re-run). Optional demo data."""
     if remove_sample:
         victims = Shelter.query.filter(Shelter.shelter_name.like("[SAMPLE]%")).all()
         for s in victims:
+            ShelterFacilityStatus.query.filter_by(shelter_id=s.id).delete()
             db.session.delete(s)
         db.session.flush()
         for area in AdministrativeArea.query.filter(AdministrativeArea.area_code.like("SAMPLE-%")).all():
@@ -295,15 +395,23 @@ def seed(sample_data, remove_sample):
         click.echo(f"Removed {len(victims)} sample shelter(s).")
         return
 
+    added = 0
+    for name, description in DEFAULT_FACILITIES:
+        if not ShelterFacility.query.filter_by(facility_name=name).first():
+            db.session.add(ShelterFacility(facility_name=name, description=description))
+            added += 1
+    db.session.commit()
+    click.echo(f"Facility types added: {added} (others already existed).")
+
     if not sample_data:
-        click.echo("Nothing to do. Use --sample-data to add demo shelters.")
         return
     click.echo("WARNING: the database may be shared with your whole team.")
     if not click.confirm("Add [SAMPLE] shelters and any missing districts to it?"):
         return
+    facilities = ShelterFacility.query.order_by(ShelterFacility.id).all()
     now = utcnow()
     created = 0
-    for name, address, district, lat, lng, phone, capacity in SAMPLE_SHELTERS:
+    for i, (name, address, district, lat, lng, phone, capacity) in enumerate(SAMPLE_SHELTERS):
         if Shelter.query.filter_by(shelter_name=name).first():
             continue
         area = (AdministrativeArea.query
@@ -314,10 +422,17 @@ def seed(sample_data, remove_sample):
                                       latitude=Decimal(lat), longitude=Decimal(lng))
             db.session.add(area)
             db.session.flush()
-        db.session.add(Shelter(shelter_name=name, address_text=address, area_id=area.id,
-                               contact_phone=phone, latitude=Decimal(lat), longitude=Decimal(lng),
-                               total_capacity=capacity, current_occupancy=0,
-                               information_status=STATUS_VERIFIED, last_verified_at=now))
+        shelter = Shelter(shelter_name=name, address_text=address, area_id=area.id,
+                          contact_phone=phone, latitude=Decimal(lat), longitude=Decimal(lng),
+                          total_capacity=capacity, current_occupancy=0,
+                          information_status=STATUS_VERIFIED, last_verified_at=now)
+        db.session.add(shelter)
+        db.session.flush()
+        for j, facility in enumerate(facilities):
+            db.session.add(ShelterFacilityStatus(
+                shelter_id=shelter.id, facility_id=facility.id,
+                is_available=((i + j) % 3 != 0), last_checked_at=now,
+                notes="Sample data" if j == 0 else None))
         created += 1
     db.session.commit()
     click.echo(f"Sample shelters added: {created}. Remove later with: flask --app app shelters seed --remove-sample")

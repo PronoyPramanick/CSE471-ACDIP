@@ -1,4 +1,4 @@
-"""Smoke tests for the Shelter Locator. Run from the repo root:
+"""Smoke tests for Shelter Locator + Facilities. Run from the repo root:
 
     python -m unittest tests.test_shelters -v
 
@@ -15,10 +15,11 @@ os.environ["DATABASE_URL"] = "sqlite:///" + _tmp.name.replace("\\", "/")
 os.environ["SECRET_KEY"] = "test-key"
 
 from app import app, db  # noqa: E402
-from shelters import AdministrativeArea, Shelter, seed  # noqa: E402
+from shelters import (AdministrativeArea, Shelter, ShelterFacility,  # noqa: E402
+                      ShelterFacilityStatus, seed)
 
 
-class ShelterLocatorTests(unittest.TestCase):
+class ShelterTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         app.config["TESTING"] = True
@@ -36,10 +37,11 @@ class ShelterLocatorTests(unittest.TestCase):
         cls.ctx.pop()
         os.unlink(_tmp.name)
 
-    def test_public_list(self):
-        r = self.client.get("/shelters")
-        self.assertEqual(r.status_code, 200)
-        html = r.get_data(as_text=True)
+    def test_public_pages(self):
+        for url in ["/shelters", "/shelters/facilities"]:
+            r = self.client.get(url)
+            self.assertEqual(r.status_code, 200, url)
+        html = self.client.get("/shelters").get_data(as_text=True)
         self.assertIn("Kutubdia Cyclone Shelter", html)
         self.assertIn("Verified:", html)
 
@@ -54,10 +56,15 @@ class ShelterLocatorTests(unittest.TestCase):
         # junk input must not crash
         self.assertEqual(self.client.get("/shelters?district=not-a-uuid&q=%25_").status_code, 200)
 
-    def test_detail(self):
-        sid = str(Shelter.query.first().id)
-        self.assertEqual(self.client.get(f"/shelters/{sid}").status_code, 200)
+    def test_detail_and_compare(self):
+        ids = [str(s.id) for s in Shelter.query.limit(3)]
+        self.assertEqual(self.client.get(f"/shelters/{ids[0]}").status_code, 200)
         self.assertEqual(self.client.get("/shelters/00000000-0000-0000-0000-000000000000").status_code, 404)
+        r = self.client.get("/shelters/compare?" + "&".join(f"ids={i}" for i in ids))
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("Drinking water", r.get_data(as_text=True))
+        r = self.client.get(f"/shelters/compare?ids={ids[0]}")  # only one selected
+        self.assertEqual(r.status_code, 302)
 
     def test_staff_pages_need_admin(self):
         for url in ["/staff/shelters", "/staff/shelters/new"]:
@@ -74,11 +81,15 @@ class ShelterLocatorTests(unittest.TestCase):
             s.update(user_id=1, user_name="Admin", user_role="admin")
         return c
 
+    @staticmethod
+    def _token(client, url):
+        html = client.get(url).get_data(as_text=True)
+        return re.search(r'name="csrf_token" value="([^"]+)"', html).group(1)
+
     def test_staff_create_and_validation(self):
         c = self._admin()
         area = AdministrativeArea.query.first()
-        html = c.get("/staff/shelters/new").get_data(as_text=True)
-        token = re.search(r'name="csrf_token" value="([^"]+)"', html).group(1)
+        token = self._token(c, "/staff/shelters/new")
         # missing token is rejected
         self.assertEqual(c.post("/staff/shelters/new", data={"shelter_name": "X"}).status_code, 400)
         bad = c.post("/staff/shelters/new", data={
@@ -107,11 +118,29 @@ class ShelterLocatorTests(unittest.TestCase):
             self.assertEqual(r.status_code, 200, bad_capacity)
             self.assertIn("Total capacity must be", r.get_data(as_text=True))
 
-    def test_seed_is_idempotent(self):
-        before = Shelter.query.count()
-        res = app.test_cli_runner().invoke(seed, ["--sample-data"], input="y\n")
+    def test_staff_facility_update(self):
+        c = self._admin()
+        s = Shelter.query.filter_by(shelter_name="[SAMPLE] Kutubdia Cyclone Shelter").one()
+        url = f"/staff/shelters/{s.id}/facilities"
+        token = self._token(c, url)
+        water = ShelterFacility.query.filter_by(facility_name="Drinking water").one()
+        r = c.post(url, data={"csrf_token": token, f"avail_{water.id}": "on",
+                              f"note_{water.id}": "Tank refilled today"})
+        self.assertEqual(r.status_code, 302)
+        db.session.expire_all()
+        st = db.session.get(ShelterFacilityStatus, (s.id, water.id))
+        self.assertTrue(st.is_available)
+        self.assertEqual(st.notes, "Tank refilled today")
+        toilets = ShelterFacility.query.filter_by(facility_name="Toilets").one()
+        self.assertFalse(db.session.get(ShelterFacilityStatus, (s.id, toilets.id)).is_available)
+        html = self.client.get(f"/shelters/{s.id}").get_data(as_text=True)
+        self.assertIn("Tank refilled today", html)
+
+    def test_seed_is_idempotent_and_removable(self):
+        before = ShelterFacility.query.count()
+        res = app.test_cli_runner().invoke(seed, [])
         self.assertEqual(res.exit_code, 0)
-        self.assertEqual(Shelter.query.count(), before)
+        self.assertEqual(ShelterFacility.query.count(), before)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,27 @@
+{% extends "shelters/base.html" %}
+{% block title %}Update facilities{% endblock %}
+{% block eyebrow %}STAFF TOOLS{% endblock %}
+{% block heading %}Update facilities{% endblock %}
+{% block intro %}<p>{{ s.shelter_name }}{% if s.area %}, {{ s.area.area_name }}{% endif %}. Saving marks all facilities as checked now.</p>{% endblock %}
+{% block content %}
+<div class="sh-card">
+  {% if not facilities %}
+    <p class="notice error">No facility types exist yet. Run <code>flask --app app shelters seed</code> once to add them.</p>
+  {% else %}
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ shelter_csrf_token() }}">
+    {% for f in facilities %}
+      {% set st = by_key.get((s.id, f.id)) %}
+      <div class="sh-fac-row">
+        <label class="check"><input type="checkbox" name="avail_{{ f.id }}" {{ 'checked' if st and st.is_available }}> {{ f.facility_name }}</label>
+        <input type="text" name="note_{{ f.id }}" maxlength="500" placeholder="Note (optional), e.g. generator only at night" aria-label="Note for {{ f.facility_name }}" value="{{ st.notes if st and st.notes else '' }}">
+      </div>
+    {% endfor %}
+    <div class="sh-actions" style="margin-top:16px">
+      <button class="sh-btn" type="submit">Save and mark as checked</button>
+      <a class="sh-btn secondary" href="{{ url_for('shelters.staff_list') }}">Cancel</a>
+    </div>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

@@ -2,25 +2,27 @@
 {% block title %}Manage shelters{% endblock %}
 {% block eyebrow %}STAFF TOOLS{% endblock %}
 {% block heading %}Manage shelters{% endblock %}
-{% block intro %}<p>Add shelters and update their details. Tick the verify box when you have confirmed them.</p>{% endblock %}
+{% block intro %}<p>Add shelters, update their details and facilities. Saving marks the information as checked now.</p>{% endblock %}
 {% block content %}
 <div class="sh-actions" style="margin-bottom:16px"><a class="sh-btn" href="{{ url_for('shelters.staff_form') }}">+ Add shelter</a></div>
 <div class="sh-card">
   <div class="sh-table-wrap">
     <table class="sh-table">
-      <thead><tr><th>Shelter</th><th>District</th><th>Details verified</th><th></th></tr></thead>
+      <thead><tr><th>Shelter</th><th>District</th><th>Details verified</th><th>Facilities checked</th><th></th></tr></thead>
       <tbody>
       {% for s in shelters %}
         <tr>
           <td>{{ s.shelter_name }}</td>
           <td>{{ s.area.area_name if s.area else '-' }}</td>
           <td>{{ s.last_verified_at|shelter_dt }}</td>
+          <td>{{ latest.get(s.id)|shelter_dt }}</td>
           <td><div class="sh-actions">
             <a class="sh-btn small secondary" href="{{ url_for('shelters.staff_form', shelter_id=s.id) }}">Edit</a>
+            <a class="sh-btn small" href="{{ url_for('shelters.staff_facilities', shelter_id=s.id) }}">Facilities</a>
           </div></td>
         </tr>
       {% else %}
-        <tr><td colspan="4">No shelters yet. Use "Add shelter".</td></tr>
+        <tr><td colspan="5">No shelters yet. Use "Add shelter".</td></tr>
       {% endfor %}
       </tbody>
     </table>

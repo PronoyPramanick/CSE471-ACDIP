@@ -1,0 +1,41 @@
+{% extends "shelters/base.html" %}
+{% block title %}Compare shelters{% endblock %}
+{% block heading %}Compare shelters{% endblock %}
+{% block intro %}<p><a href="{{ url_for('shelters.facilities_overview') }}">&larr; Back to facilities</a></p>{% endblock %}
+{% block content %}
+<div class="sh-card">
+  <div class="sh-table-wrap">
+    <table class="sh-table">
+      <thead>
+        <tr><th>Facility</th>
+          {% for s in shelters %}
+            <th><a href="{{ url_for('shelters.shelter_detail', shelter_id=s.id) }}">{{ s.shelter_name }}</a>
+              <span class="sh-note">{{ s.area.area_name if s.area else '' }}</span></th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+      {% for f in facilities %}
+        <tr><th>{{ f.facility_name }}</th>
+          {% for s in shelters %}
+            {% set st = by_key.get((s.id, f.id)) %}
+            <td>{% if st is none %}<span class="sh-unk">Not recorded</span>
+                {% elif st.is_available %}<span class="sh-yes">&#10003; Available</span>
+                {% else %}<span class="sh-no">&#10007; Not available</span>{% endif %}
+                {% if st and st.notes %}<span class="sh-note">{{ st.notes }}</span>{% endif %}</td>
+          {% endfor %}
+        </tr>
+      {% endfor %}
+        <tr><th>Last checked</th>
+          {% for s in shelters %}
+            {% set lc = latest.get(s.id) %}
+            <td>{% if lc %}{{ lc|shelter_dt }}{% if lc|shelter_stale %}<span class="sh-note">May be out of date</span>{% endif %}
+                {% else %}<span class="sh-unk">Never checked</span>{% endif %}</td>
+          {% endfor %}
+        </tr>
+        <tr><th>Contact</th>{% for s in shelters %}<td>{{ s.contact_phone or 'Not available' }}</td>{% endfor %}</tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

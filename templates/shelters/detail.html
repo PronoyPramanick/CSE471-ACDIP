@@ -22,6 +22,32 @@
   <p class="sh-muted">No map location is available for this shelter.</p>
 {% endif %}
 
+<section class="sh-card">
+  <h2>Facilities</h2>
+  <p class="sh-muted">
+    {% if last_checked %}Last checked: {{ last_checked|shelter_dt }}{% if last_checked|shelter_stale %}. May be out of date.{% endif %}
+    {% else %}Facility information has not been checked yet.{% endif %}
+  </p>
+  <div class="sh-table-wrap">
+    <table class="sh-table">
+      <thead><tr><th>Facility</th><th>Status</th><th>Notes</th></tr></thead>
+      <tbody>
+      {% for f in facilities %}
+        {% set st = by_key.get((s.id, f.id)) %}
+        <tr>
+          <td>{{ f.facility_name }}</td>
+          <td>{% if st is none %}<span class="sh-unk">Not recorded</span>
+              {% elif st.is_available %}<span class="sh-yes">&#10003; Available</span>
+              {% else %}<span class="sh-no">&#10007; Not available</span>{% endif %}</td>
+          <td>{{ st.notes if st and st.notes else '' }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="3">No facility types have been set up yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
 {% endblock %}
 
 {% block scripts %}
