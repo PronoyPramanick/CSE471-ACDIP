@@ -1,44 +1,56 @@
 
 import os
-import hashlib
-import secrets
-from datetime import datetime
+from datetime import datetime, timedelta
 
+import click
 from dotenv import load_dotenv
 from flask import Flask, flash, redirect, render_template, request, session, url_for
 from flask_migrate import Migrate
-from flask_sqlalchemy import SQLAlchemy
-from sqlalchemy import text
+from sqlalchemy import URL, case, func, or_, text
 from werkzeug.security import check_password_hash, generate_password_hash
 from google import genai
+
+from damage import Area, bp as damage_bp
+from missing_found import bp as person_reports_bp
+from volunteer import bp as volunteer_bp
+from extensions import db
+from disaster_intel import historical_dashboard_data, recent_disaster_news
 
 load_dotenv()
 
 app = Flask(__name__)
 app.secret_key = os.getenv("SECRET_KEY", "suraksha-local-development-key")
 
-# Neon PostgreSQL configuration
 database_url = os.getenv("DATABASE_URL")
-
-if not database_url:
-    raise RuntimeError("DATABASE_URL is missing. Check your .env file.")
-
-if database_url.startswith("postgres://"):
-    database_url = database_url.replace(
-        "postgres://", "postgresql+psycopg://", 1
+if database_url:
+    # Route plain PostgreSQL URLs to the psycopg2 driver installed by requirements.txt.
+    if database_url.startswith("postgres://"):
+        database_url = "postgresql+psycopg2://" + database_url[len("postgres://"):]
+    elif database_url.startswith("postgresql://"):
+        database_url = "postgresql+psycopg2://" + database_url[len("postgresql://"):]
+    app.config["SQLALCHEMY_DATABASE_URI"] = database_url
+else:
+    app.config["SQLALCHEMY_DATABASE_URI"] = URL.create(
+        "postgresql+psycopg2",
+        username=os.getenv("DB_USER", "postgres"),
+        password=os.getenv("DB_PASSWORD", ""),
+        host=os.getenv("DB_HOST", "127.0.0.1"),
+        port=int(os.getenv("DB_PORT", "5432")),
+        database=os.getenv("DB_NAME", "suraksha_db"),
     )
-elif database_url.startswith("postgresql://"):
-    database_url = database_url.replace(
-        "postgresql://", "postgresql+psycopg://", 1
-    )
-
-app.config["SQLALCHEMY_DATABASE_URI"] = database_url
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {"pool_pre_ping": True}
 app.config["REMEMBER_COOKIE_HTTPONLY"] = True
 
-db = SQLAlchemy(app)
+app.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+db.init_app(app)
 migrate = Migrate(app, db)
+
+# Shelter Locator + Shelter Facilities Information (see shelters.py)
+from shelters import Shelter, shelters_bp  # noqa: E402
+
+app.register_blueprint(shelters_bp)
 
 
 # Existing users table
@@ -67,56 +79,51 @@ def get_chatbot_session_id():
         token = secrets.token_urlsafe(32)
         session["chatbot_session_token"] = token
 
-    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+class DisasterAlert(db.Model):
+    __tablename__ = "app_disaster_alerts"
 
-    result = db.session.execute(
-        text("""
-            SELECT id
-            FROM chatbot_sessions
-            WHERE session_token_hash = :token_hash
-        """),
-        {"token_hash": token_hash},
-    ).first()
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(160), nullable=False)
+    category = db.Column(db.String(40), nullable=False)
+    severity = db.Column(db.String(20), nullable=False)
+    location = db.Column(db.String(160), nullable=False)
+    details = db.Column(db.Text, nullable=False)
+    is_active = db.Column(db.Boolean, nullable=False, default=True)
+    created_by_id = db.Column(
+        db.Integer,
+        db.ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    resolved_at = db.Column(db.DateTime, nullable=True)
 
-    if result:
-        session_id = result[0]
-
-        db.session.execute(
-            text("""
-                UPDATE chatbot_sessions
-                SET last_activity_at = CURRENT_TIMESTAMP
-                WHERE id = :session_id
-            """),
-            {"session_id": session_id},
-        )
-    else:
-        session_id = db.session.execute(
-            text("""
-                INSERT INTO chatbot_sessions (session_token_hash, language)
-                VALUES (:token_hash, :language)
-                RETURNING id
-            """),
-            {"token_hash": token_hash, "language": "en"},
-        ).scalar_one()
-
-    db.session.commit()
-    return session_id
+    __table_args__ = (
+        db.Index("ix_app_disaster_alerts_active_created", "is_active", "created_at"),
+    )
+app.register_blueprint(damage_bp)
+app.register_blueprint(volunteer_bp)
+app.register_blueprint(person_reports_bp)
 
 
-# Login
 @app.route("/", methods=["GET", "POST"])
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
+        selected_role = request.form.get("role", "citizen").strip().lower()
 
-        if not email or not password:
+        if selected_role not in {"citizen", "volunteer", "admin"}:
+            flash("Choose a valid account type to continue.", "error")
+        elif not email or not password:
             flash("Enter your email address and password to continue.", "error")
         else:
             user = User.query.filter_by(email=email).first()
-
-            if user and check_password_hash(user.password_hash, password):
+            if (
+                user
+                and user.role == selected_role
+                and check_password_hash(user.password_hash, password)
+            ):
                 session.clear()
                 session["user_id"] = user.id
                 session["user_name"] = user.name
@@ -124,13 +131,38 @@ def login():
                 session.permanent = request.form.get("remember") == "on"
 
                 return redirect(url_for("dashboard"))
-
-            flash("The email or password you entered is incorrect.", "error")
+            flash("The email, password, or account type is incorrect.", "error")
 
     return render_template("login.html")
 
 
-# Registration
+@app.cli.command("create-admin")
+def create_admin():
+    """Create an administrator account from a trusted command line."""
+    name = click.prompt("Administrator name").strip()
+    email = click.prompt("Administrator email").strip().lower()
+    password = click.prompt(
+        "Administrator password", hide_input=True, confirmation_prompt=True
+    )
+
+    if not name or not email:
+        raise click.ClickException("Name and email are required.")
+    if len(password) < 8:
+        raise click.ClickException("Use a password with at least 8 characters.")
+    if User.query.filter_by(email=email).first():
+        raise click.ClickException("An account with that email already exists.")
+
+    admin = User(
+        name=name,
+        email=email,
+        password_hash=generate_password_hash(password),
+        role="admin",
+    )
+    db.session.add(admin)
+    db.session.commit()
+    click.echo(f"Administrator account created for {email}.")
+
+
 @app.route("/register", methods=["GET", "POST"])
 def register():
     if request.method == "POST":
@@ -185,15 +217,159 @@ def register():
 def dashboard():
     if "user_id" not in session:
         return redirect(url_for("login"))
-
+    active_alerts = DisasterAlert.query.filter_by(is_active=True)
+    recent_alerts = (
+        active_alerts.order_by(
+            case((DisasterAlert.severity == "critical", 0),
+                 (DisasterAlert.severity == "high", 1), else_=2),
+            DisasterAlert.created_at.desc(),
+        )
+        .limit(5)
+        .all()
+    )
+    recent_disaster_count = DisasterAlert.query.filter(
+        DisasterAlert.created_at >= datetime.utcnow() - timedelta(days=30)
+    ).count()
+    affected_locations = (
+        db.session.query(func.count(func.distinct(DisasterAlert.location)))
+        .filter(DisasterAlert.is_active.is_(True))
+        .scalar()
+    ) or 0
     return render_template(
         "dashboard.html",
-        name=session.get("user_name", "there"),
-        role=session.get("user_role", "citizen"),
+        active_alert_count=active_alerts.count(),
+        recent_disaster_count=recent_disaster_count,
+        affected_locations=affected_locations,
+        available_shelters=Shelter.query.count(),
+        recent_alerts=recent_alerts,
     )
 
 
-# Logout
+@app.route("/alerts-dashboard")
+def alerts_dashboard():
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+    active_alert_count = DisasterAlert.query.filter_by(is_active=True).count()
+    search = request.args.get("q", "").strip()[:120]
+    severity = request.args.get("severity", "").lower()
+    category = request.args.get("category", "").lower()
+    if severity not in {"critical", "high", "moderate", "information"}:
+        severity = ""
+    if category not in {"cyclone", "flood", "fire", "landslide", "earthquake", "other"}:
+        category = ""
+    alerts_query = DisasterAlert.query.filter_by(is_active=True)
+    if search:
+        pattern = f"%{search}%"
+        alerts_query = alerts_query.filter(or_(
+            DisasterAlert.title.ilike(pattern),
+            DisasterAlert.location.ilike(pattern),
+            DisasterAlert.details.ilike(pattern),
+        ))
+    if severity:
+        alerts_query = alerts_query.filter(DisasterAlert.severity == severity)
+    if category:
+        alerts_query = alerts_query.filter(DisasterAlert.category == category)
+    result_count = alerts_query.count()
+    alerts = alerts_query.order_by(DisasterAlert.created_at.desc()).limit(30).all()
+    return render_template(
+        "alerts_dashboard.html",
+        name=session.get("user_name", "there"),
+        role=session.get("user_role", "citizen"),
+        alerts=alerts,
+        active_alert_count=active_alert_count,
+        result_count=result_count,
+        search=search,
+        selected_severity=severity,
+        selected_category=category,
+    )
+
+
+@app.route("/disaster-dashboard")
+def disaster_dashboard():
+    news, available_news_sources = recent_disaster_news()
+    areas = Area.query.filter(Area.latitude.is_not(None), Area.longitude.is_not(None)).all()
+    active_alerts = DisasterAlert.query.filter_by(is_active=True).order_by(
+        DisasterAlert.created_at.desc()).limit(50).all()
+    map_points = []
+    for shelter in Shelter.query.filter(
+            Shelter.latitude.is_not(None), Shelter.longitude.is_not(None)).all():
+        map_points.append({
+            "kind": "shelter", "name": shelter.shelter_name,
+            "area": shelter.area.area_name if shelter.area else "",
+            "lat": float(shelter.latitude), "lng": float(shelter.longitude),
+        })
+    for alert in active_alerts:
+        location = (alert.location or "").casefold()
+        area = next((a for a in areas if a.area_name and (
+            a.area_name.casefold() in location or location in a.area_name.casefold())), None)
+        if area:
+            map_points.append({
+                "kind": "alert", "name": alert.title, "area": area.area_name,
+                "category": alert.category, "severity": alert.severity,
+                "lat": float(area.latitude), "lng": float(area.longitude),
+            })
+    return render_template(
+        "disaster_dashboard.html",
+        news=news,
+        available_news_sources=available_news_sources,
+        historical=historical_dashboard_data(),
+        map_points=map_points,
+    )
+
+
+@app.route("/alerts", methods=["POST"])
+def create_alert():
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+    if session.get("user_role") != "admin":
+        flash("Only administrators can publish disaster alerts.", "error")
+        return redirect(url_for("alerts_dashboard"))
+
+    title = request.form.get("title", "").strip()
+    category = request.form.get("category", "").strip().lower()
+    severity = request.form.get("severity", "").strip().lower()
+    location = request.form.get("location", "").strip()
+    details = request.form.get("details", "").strip()
+    categories = {"cyclone", "flood", "fire", "landslide", "earthquake", "other"}
+    severities = {"critical", "high", "moderate", "information"}
+
+    if not title or not location or not details:
+        flash("Add a title, location, and alert details.", "error")
+    elif len(title) > 160 or len(location) > 160:
+        flash("Keep the title and location to 160 characters or fewer.", "error")
+    elif category not in categories or severity not in severities:
+        flash("Choose a valid disaster type and severity.", "error")
+    else:
+        alert = DisasterAlert(
+            title=title,
+            category=category,
+            severity=severity,
+            location=location,
+            details=details,
+            created_by_id=session["user_id"],
+        )
+        db.session.add(alert)
+        db.session.commit()
+        flash("Disaster alert published to the dashboard.", "success")
+    return redirect(url_for("alerts_dashboard"))
+
+
+@app.route("/alerts/<int:alert_id>/resolve", methods=["POST"])
+def resolve_alert(alert_id):
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+    if session.get("user_role") != "admin":
+        flash("Only administrators can resolve disaster alerts.", "error")
+        return redirect(url_for("alerts_dashboard"))
+
+    alert = db.get_or_404(DisasterAlert, alert_id)
+    alert.is_active = False
+    alert.resolved_at = datetime.utcnow()
+    db.session.commit()
+    flash("Alert marked as resolved.", "success")
+    return redirect(url_for("alerts_dashboard"))
+
+
 @app.route("/logout", methods=["POST"])
 def logout():
     session.clear()
@@ -205,13 +381,11 @@ def logout():
 def db_test():
     try:
         db.session.execute(text("SELECT 1"))
-        return "<h1>Neon PostgreSQL Connection Successful!</h1>"
-
+        return "<h1>PostgreSQL Connection Successful!</h1>"
     except Exception:
         db.session.rollback()
         app.logger.exception("Database connection failed")
-        return "Database connection failed. Check your Neon DATABASE_URL.", 500
-
+        return "Database connection failed. Check your PostgreSQL service and .env settings.", 500
     finally:
         db.session.remove()
 

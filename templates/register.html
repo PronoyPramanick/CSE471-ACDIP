@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#0d2435">
   <title>Create account | SURAKSHA</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='login.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='theme.css') }}">
 </head>
 <body>
   <main class="login-layout register-layout">
@@ -101,5 +102,6 @@
       button.setAttribute('aria-label', input.type === 'password' ? 'Show password' : 'Hide password');
     }));
   </script>
+  <script src="{{ url_for('static', filename='theme.js') }}" data-authenticated="{{ 'true' if session.get('user_id') or session.get('volunteer_id') else 'false' }}" data-logout-url="{{ url_for('logout') }}" data-account-role="{{ session.get('user_role') or ('Volunteer' if session.get('volunteer_id') else 'Citizen') }}"></script>
 </body>
 </html>

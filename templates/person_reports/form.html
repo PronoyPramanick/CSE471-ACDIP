@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ 'Missing-person' if report_type == 'MISSING' else 'Found-person' }} report | SURAKSHA</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='login.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='person_reports.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='theme.css') }}"></head>
+<body class="dashboard-page"><main class="dashboard-shell person-shell form-shell">
+  <header class="dashboard-header"><a class="brand dashboard-brand" href="{{ url_for('person_reports.index') }}"><span class="brand-mark">S</span><span><strong>SURAKSHA</strong><small>Private person report</small></span></a><a class="person-back" href="{{ url_for('person_reports.index') }}">← Back to safety information</a><a class="dashboard-return-button" href="{{ url_for('dashboard') }}">Dashboard</a></header>
+  <section class="form-intro"><p class="person-kicker"><span></span> PRIVATE · STAFF REVIEW REQUIRED</p><h1>{{ 'Report a missing person' if report_type == 'MISSING' else 'Report a found person' }}</h1><p>All details and any photo are stored privately. They are not shown in public search results.</p></section>
+  <form class="person-form" method="post" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ person_report_csrf_token() }}">
+    {% if errors %}<div class="form-errors" role="alert"><strong>Please check these fields:</strong><ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul></div>{% endif %}
+    <div class="form-section-heading"><span>01</span><div><h2>Person and observation</h2><p>Enter approximate information if exact details are not known.</p></div></div>
+    {% if report_type == 'MISSING' %}
+      <label class="person-field">Person’s name <em>Required</em><input name="person_name" maxlength="150" required value="{{ form.get('person_name', '') }}" autocomplete="off"></label>
+    {% else %}
+      <label class="person-field">Name, if known <small>Optional · keep private</small><input name="person_name" maxlength="150" value="{{ form.get('person_name', '') }}" autocomplete="off"></label>
+    {% endif %}
+    <div class="person-form-grid">
+      <label class="person-field">Approximate age {% if report_type == 'MISSING' %}<em>Required</em>{% else %}<small>Optional if unknown</small>{% endif %}<input type="number" name="approximate_age" min="0" max="130" {{ 'required' if report_type == 'MISSING' }} value="{{ form.get('approximate_age', '') }}" placeholder="e.g. 12"></label>
+      <label class="person-field">District / area <small>Optional</small><select name="area_id"><option value="">Choose an area</option>{% for area in areas %}<option value="{{ area.id }}" {{ 'selected' if form.get('area_id') == area.id|string }}>{{ area.area_name }}</option>{% endfor %}</select></label>
+    </div>
+    <label class="person-field">Physical description <em>Required</em><small>Clothing, height, distinguishing features or other observable details.</small><textarea name="physical_description" rows="4" maxlength="3000" required>{{ form.get('physical_description', '') }}</textarea></label>
+    <label class="person-field">{{ 'Last-seen location' if report_type == 'MISSING' else 'Found / observed location' }} <em>Required</em><input name="last_seen_or_found_location" maxlength="500" required value="{{ form.get('last_seen_or_found_location', '') }}" placeholder="District, upazila, landmark"></label>
+    <label class="person-field">{{ 'Last seen' if report_type == 'MISSING' else 'When observed' }} <em>Required</em><input type="datetime-local" name="incident_at" max="{{ max_time }}" required value="{{ form.get('incident_at', '') }}"></label>
+    <label class="person-field">Photo <small>Optional · JPG, PNG or WEBP · up to 5 MB</small><input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label>
+
+    <div class="form-section-heading contact-heading"><span>02</span><div><h2>Safe contact for staff</h2><p>This information is private and never shown on the public page.</p></div></div>
+    <label class="person-field">Your name <small>Optional</small><input name="reporter_name" maxlength="150" value="{{ form.get('reporter_name', '') }}" autocomplete="name"></label>
+    <label class="person-field">Safe contact method <em>Required</em><small>For example, a phone number or email where staff can safely reach you.</small><textarea name="safe_contact_method" rows="2" maxlength="500" required>{{ form.get('safe_contact_method', '') }}</textarea></label>
+    <label class="person-consent"><input type="checkbox" name="good_faith" value="yes" required><span>I am sharing this information in good faith and understand the report remains unverified until staff review.</span></label>
+    <button class="person-button missing-button submit-person" type="submit">Submit private report</button>
+    <p class="person-form-foot">For immediate danger, call <a href="tel:999">999</a>. For a child needing help, call <a href="tel:1098">1098</a>.</p>
+  </form>
+</main><script src="{{ url_for('static', filename='theme.js') }}" data-authenticated="{{ 'true' if session.get('user_id') or session.get('volunteer_id') else 'false' }}" data-logout-url="{{ url_for('logout') }}" data-account-role="{{ session.get('user_role') or ('Volunteer' if session.get('volunteer_id') else 'Citizen') }}"></script></body></html>

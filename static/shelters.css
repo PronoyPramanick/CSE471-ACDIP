@@ -1,0 +1,45 @@
+/* Shelter module styles. Builds on login.css (dashboard-* classes). */
+.sh-nav{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px}
+.sh-nav a{padding:8px 13px;border:1px solid #d5dfe8;border-radius:999px;background:#fff;color:#38536f;font-size:12px;font-weight:600;text-decoration:none}
+.sh-nav a.active{border-color:#159b70;background:#eff9f5;color:#14815f}
+.sh-card{padding:22px;border:1px solid #e1e8ef;border-radius:13px;background:#fff;box-shadow:0 8px 25px #203d5710;margin-bottom:22px}
+.sh-card h2{margin:0 0 4px;color:#17324e;font-size:19px;letter-spacing:-.02em}
+.sh-filters{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:18px}
+.sh-filters label{display:flex;flex-direction:column;gap:6px;color:#304b66;font-size:12px;font-weight:600}
+.sh-filters input,.sh-filters select,.sh-form input,.sh-form select,.sh-form textarea{min-height:42px;padding:9px 12px;border:1px solid #d6e0eb;border-radius:7px;background:#fff;color:#14283f;font:inherit;font-size:13px}
+.sh-filters input:focus,.sh-filters select:focus,.sh-form input:focus,.sh-form select:focus,.sh-form textarea:focus{outline:0;border-color:#18966f;box-shadow:0 0 0 3px #11966c1c}
+.sh-btn{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 16px;border:0;border-radius:7px;background:#11966c;color:#fff;font:inherit;font-size:13px;font-weight:700;text-decoration:none;cursor:pointer}
+.sh-btn:hover{filter:brightness(1.05)}
+.sh-btn.secondary{border:1px solid #d5dfe8;background:#fff;color:#38536f}
+.sh-btn.small{min-height:32px;padding:0 11px;font-size:12px}
+#sh-map{height:380px;border-radius:10px;border:1px solid #e1e8ef;margin-bottom:22px}
+.sh-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px}
+.sh-item{padding:17px;border:1px solid #e2e9ef;border-radius:10px;background:#fff}
+.sh-item h3{margin:0 0 6px;font-size:16px}
+.sh-item h3 a{color:#17324e;text-decoration:none}
+.sh-item h3 a:hover{text-decoration:underline}
+.sh-item p{margin:6px 0;color:#526a80;font-size:13px;line-height:1.5}
+.sh-tag{display:inline-block;padding:4px 8px;border-radius:999px;background:#f0f4f7;color:#647b8f;font-size:11px;font-weight:600}
+.sh-verified{margin-top:10px;font-size:12px;color:#14815f;font-weight:600}
+.sh-stale{margin-top:10px;font-size:12px;color:#9a6a00;font-weight:600}
+.sh-muted{color:#8493a5;font-size:12px}
+.sh-table-wrap{overflow-x:auto}
+.sh-table{width:100%;border-collapse:collapse;font-size:13px}
+.sh-table th,.sh-table td{padding:10px 12px;border-bottom:1px solid #e8eef3;text-align:left;vertical-align:top}
+.sh-table th{color:#38536f;font-size:12px;background:#f7f9fb;white-space:nowrap}
+.sh-table td.c,.sh-table th.c{text-align:center}
+.sh-yes{color:#14815f;font-weight:700}
+.sh-no{color:#a43d3d;font-weight:700}
+.sh-unk{color:#8493a5}
+.sh-note{display:block;margin-top:4px;color:#6a7f93;font-size:11px;font-weight:400}
+.sh-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.sh-form label{display:flex;flex-direction:column;gap:6px;color:#304b66;font-size:12px;font-weight:600}
+.sh-form .wide{grid-column:1/-1}
+.sh-form .check{flex-direction:row;align-items:center;gap:9px;font-weight:600}
+.sh-actions{display:flex;flex-wrap:wrap;gap:8px}
+.sh-fac-row{display:grid;grid-template-columns:200px minmax(0,1fr);gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid #e8eef3}
+.sh-fac-row label.check{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:600;color:#17324e}
+.sh-fac-row input[type=text]{min-height:40px;padding:8px 12px;border:1px solid #d6e0eb;border-radius:7px;font:inherit;font-size:13px}
+.sh-disclaimer{margin:0 0 18px;padding:11px 13px;border-radius:7px;background:#fff8e6;border:1px solid #f1deaa;color:#7a5a00;font-size:12px;line-height:1.5}
+.sh-compare-box{margin-right:6px;width:17px;height:17px;accent-color:#11966c}
+@media(max-width:700px){.sh-form{grid-template-columns:1fr}.sh-fac-row{grid-template-columns:1fr}#sh-map{height:300px}}

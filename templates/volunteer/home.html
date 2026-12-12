@@ -1,0 +1,3 @@
+{% extends "damage/base.html" %}{% block title %}Volunteers{% endblock %}{% block body %}<h1 class="h3">Welcome, {{ me.full_name }}</h1><p>Approved volunteer. Skills: {{ me.relevant_skills }}</p><h2 class="h5">Verified damage in your district</h2>
+{% for r in reports %}<div class="panel mb-2"><strong>{{ r.damage_type }}</strong> ({{ r.severity }}): {{ r.location_text }}<br>{{ r.description }}</div>{% else %}<p>Nothing verified in your district right now.</p>{% endfor %}
+<form method="post" action="{{ url_for('volunteer.logout') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="btn btn-outline-secondary">Sign out</button></form>{% endblock %}
