@@ -18,7 +18,7 @@ load_dotenv()
 app = Flask(__name__)
 app.secret_key = os.getenv("SECRET_KEY", "suraksha-local-development-key")
 
-# Database configuration
+# DATABASE CONFIGURATION
 database_url = os.getenv("DATABASE_URL")
 
 if not database_url:
@@ -65,17 +65,22 @@ class AdministrativeArea(db.Model):
     __tablename__ = "administrative_areas"
 
     id = db.Column(db.Uuid(as_uuid=True), primary_key=True)
+
     parent_area_id = db.Column(
         db.Uuid(as_uuid=True),
         db.ForeignKey("administrative_areas.id"),
         nullable=True
     )
+
     area_name = db.Column(db.String(150), nullable=False)
     area_type = db.Column(db.String(30), nullable=False)
-    area_code = db.Column(db.String(50), unique=True, nullable=False)
+    area_code = db.Column(db.String(50), unique=True, nullable=True)
+
     latitude = db.Column(db.Numeric(9, 6), nullable=True)
     longitude = db.Column(db.Numeric(9, 6), nullable=True)
+
     is_active = db.Column(db.Boolean, nullable=False, default=True)
+
     created_at = db.Column(
         db.DateTime(timezone=True),
         nullable=False,
@@ -92,26 +97,35 @@ class RescueRequest(db.Model):
         primary_key=True,
         default=uuid.uuid4
     )
-    reference_code = db.Column(db.String(30), unique=True, nullable=False)
-    contact_name = db.Column(db.String(150), nullable=False)
-    contact_phone = db.Column(db.String(30), nullable=False)
+
+    reference_code = db.Column(
+        db.String(30),
+        unique=True,
+        nullable=False
+    )
+
+    contact_name = db.Column(db.String(150), nullable=True)
+    contact_phone = db.Column(db.String(30), nullable=True)
     contact_email = db.Column(db.String(255), nullable=True)
 
     area_id = db.Column(
         db.Uuid(as_uuid=True),
         db.ForeignKey("administrative_areas.id"),
-        nullable=False
+        nullable=True
     )
 
     location_text = db.Column(db.String(500), nullable=False)
     latitude = db.Column(db.Numeric(9, 6), nullable=True)
     longitude = db.Column(db.Numeric(9, 6), nullable=True)
+
     emergency_description = db.Column(db.Text, nullable=False)
-    people_affected = db.Column(db.Integer, nullable=False)
-    danger_details = db.Column(db.Text, nullable=False)
+    people_affected = db.Column(db.Integer, nullable=True)
+    danger_details = db.Column(db.Text, nullable=True)
 
     request_status = db.Column(
-        db.String(20), nullable=False, default="Pending"
+        db.String(20),
+        nullable=False,
+        default="PENDING"
     )
 
     assigned_to = db.Column(db.Uuid(as_uuid=True), nullable=True)
@@ -121,6 +135,7 @@ class RescueRequest(db.Model):
         nullable=False,
         default=lambda: datetime.now(timezone.utc)
     )
+
     resolved_at = db.Column(db.DateTime(timezone=True), nullable=True)
     latest_public_update = db.Column(db.Text, nullable=True)
 
@@ -151,6 +166,7 @@ def login():
                 session["user_name"] = user.name
                 session["user_role"] = user.role
                 session.permanent = request.form.get("remember") == "on"
+
                 return redirect(url_for("dashboard"))
 
             flash("The email or password you entered is incorrect.", "error")
@@ -315,6 +331,7 @@ def submit_rescue_request():
         "Flood", "Fire", "Earthquake", "Cyclone",
         "Landslide", "Building Collapse", "Other"
     ]
+
     allowed_danger = ["Low", "Medium", "High", "Critical"]
 
     if disaster_type not in allowed_disasters or danger_level not in allowed_danger:
@@ -342,7 +359,7 @@ def submit_rescue_request():
         emergency_description=f"Emergency type: {disaster_type}\n\n{description}",
         people_affected=people_count,
         danger_details=f"Danger level: {danger_level}",
-        request_status="Pending"
+        request_status="PENDING"
     )
 
     try:
