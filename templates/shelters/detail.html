@@ -1,0 +1,37 @@
+{% extends "shelters/base.html" %}
+{% block title %}{{ s.shelter_name }}{% endblock %}
+{% block heading %}{{ s.shelter_name }}{% endblock %}
+{% block intro %}<p><a href="{{ url_for('shelters.shelter_list') }}">&larr; Back to shelter locator</a></p>{% endblock %}
+{% block content %}
+<div class="sh-card">
+  <span class="sh-tag">{{ s.area.area_name if s.area else 'Area not set' }}</span>
+  <p><strong>Address:</strong> {{ s.address_text or 'Not available' }}</p>
+  <p><strong>Contact:</strong> {{ s.contact_phone or 'Not available' }}</p>
+  {% if s.last_verified_at and not (s.last_verified_at|shelter_stale) %}
+    <div class="sh-verified">Details verified: {{ s.last_verified_at|shelter_dt }}</div>
+  {% elif s.last_verified_at %}
+    <div class="sh-stale">Details last verified {{ s.last_verified_at|shelter_dt }}. May be out of date.</div>
+  {% else %}
+    <div class="sh-stale">Details not yet verified by staff.</div>
+  {% endif %}
+</div>
+
+{% if s.latitude is not none and s.longitude is not none %}
+  <div id="sh-map" role="region" aria-label="Shelter location"></div>
+{% else %}
+  <p class="sh-muted">No map location is available for this shelter.</p>
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+{% if s.latitude is not none and s.longitude is not none %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  const pos = [{{ s.latitude|float }}, {{ s.longitude|float }}];
+  const map = L.map('sh-map').setView(pos, 14);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '&copy; OpenStreetMap contributors'}).addTo(map);
+  L.marker(pos).addTo(map);
+</script>
+{% endif %}
+{% endblock %}

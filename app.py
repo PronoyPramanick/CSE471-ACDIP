@@ -5,9 +5,10 @@ import click
 from dotenv import load_dotenv
 from flask import Flask, flash, redirect, render_template, request, session, url_for
 from flask_migrate import Migrate
-from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import URL, text
 from werkzeug.security import check_password_hash, generate_password_hash
+
+from extensions import db
 
 load_dotenv()
 
@@ -34,8 +35,13 @@ else:
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 app.config["REMEMBER_COOKIE_HTTPONLY"] = True
 
-db = SQLAlchemy(app)
+db.init_app(app)
 migrate = Migrate(app, db)
+
+# Shelter Locator + Shelter Facilities Information (see shelters.py)
+from shelters import shelters_bp  # noqa: E402
+
+app.register_blueprint(shelters_bp)
 
 
 class User(db.Model):
