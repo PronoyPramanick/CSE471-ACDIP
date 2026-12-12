@@ -1,0 +1,43 @@
+{% extends "shelters/base.html" %}
+{% block title %}{{ 'Edit' if s else 'Add' }} shelter{% endblock %}
+{% block eyebrow %}STAFF TOOLS{% endblock %}
+{% block heading %}{{ 'Edit shelter' if s else 'Add shelter' }}{% endblock %}
+{% block content %}
+{% macro val(field, current) %}{{ form.get(field) if form else (current if current is not none else '') }}{% endmacro %}
+<div class="sh-card">
+  {% if not areas %}
+    <p class="notice error">No districts or areas exist yet in <code>administrative_areas</code>. Ask the team to add them, or run <code>flask --app app shelters seed --sample-data</code> for demo data.</p>
+  {% endif %}
+  <form class="sh-form" method="post">
+    <input type="hidden" name="csrf_token" value="{{ shelter_csrf_token() }}">
+    <label class="wide">Shelter name *
+      <input name="shelter_name" maxlength="200" required value="{{ val('shelter_name', s.shelter_name if s) }}"></label>
+    <label class="wide">Address *
+      <textarea name="address_text" rows="2" required>{{ val('address_text', s.address_text if s) }}</textarea></label>
+    <label>District / area *
+      <select name="area_id" required>
+        <option value="" disabled {{ 'selected' if not (form.get('area_id') if form else (s.area_id if s)) }}>Select area</option>
+        {% set chosen = (form.get('area_id') if form else ((s.area_id|string) if s and s.area_id else '')) %}
+        {% for a in areas %}<option value="{{ a.id }}" {{ 'selected' if a.id|string == chosen }}>{{ a.area_name }}{% if a.area_type %} ({{ a.area_type }}){% endif %}</option>{% endfor %}
+      </select></label>
+    <label>Contact phone
+      <input name="contact_phone" maxlength="30" value="{{ val('contact_phone', s.contact_phone if s) }}"></label>
+    <label>Latitude (e.g. 21.819000)
+      <input name="latitude" inputmode="decimal" value="{{ val('latitude', s.latitude if s) }}"></label>
+    <label>Longitude (e.g. 91.861000)
+      <input name="longitude" inputmode="decimal" value="{{ val('longitude', s.longitude if s) }}"></label>
+    {% if s %}
+      <p class="wide sh-muted">Capacity: {{ s.total_capacity }} people. Capacity and occupancy are changed through Shelter Capacity Management.</p>
+    {% else %}
+      <label>Total capacity (people) *
+        <input name="total_capacity" inputmode="numeric" pattern="[0-9]*" required value="{{ form.get('total_capacity', '') }}"></label>
+    {% endif %}
+    <label class="wide check"><input type="checkbox" name="mark_verified" {{ 'checked' if form and form.get('mark_verified') }}>
+      I confirmed these details; mark them as verified now</label>
+    <div class="wide sh-actions">
+      <button class="sh-btn" type="submit">Save shelter</button>
+      <a class="sh-btn secondary" href="{{ url_for('shelters.staff_list') }}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

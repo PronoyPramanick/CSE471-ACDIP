@@ -1,0 +1,69 @@
+{% extends "shelters/base.html" %}
+{% block title %}Shelter locator{% endblock %}
+{% block heading %}Shelter locator{% endblock %}
+{% block intro %}<p>Cyclone shelters and evacuation centres. Each entry shows when its details were last verified.</p>{% endblock %}
+{% block content %}
+<p class="sh-disclaimer">Shelter details can change. Check the "last verified" time on each shelter and confirm with local authorities before you travel.</p>
+
+<form class="sh-filters" method="get" action="{{ url_for('shelters.shelter_list') }}">
+  <label>District / area
+    <select name="district">
+      <option value="">All districts</option>
+      {% for d in districts %}<option value="{{ d.id }}" {{ 'selected' if d.id|string == sel_district }}>{{ d.area_name }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Search name or address
+    <input type="search" name="q" value="{{ q }}" maxlength="100" placeholder="e.g. Teknaf">
+  </label>
+  <button class="sh-btn" type="submit">Search</button>
+  {% if sel_district or q %}<a class="sh-btn secondary" href="{{ url_for('shelters.shelter_list') }}">Clear</a>{% endif %}
+</form>
+
+{% if points %}<div id="sh-map" role="region" aria-label="Map of shelters"></div>{% endif %}
+
+<p class="sh-muted">{{ shelters|length }} shelter{{ '' if shelters|length == 1 else 's' }} found{% if points|length < shelters|length %}; {{ shelters|length - points|length }} without map location{% endif %}.</p>
+
+<div class="sh-grid">
+  {% for s in shelters %}
+    <article class="sh-item">
+      <h3><a href="{{ url_for('shelters.shelter_detail', shelter_id=s.id) }}">{{ s.shelter_name }}</a></h3>
+      <span class="sh-tag">{{ s.area.area_name if s.area else 'Area not set' }}</span>
+      <p>{{ s.address_text or 'Address not available' }}</p>
+      <p><strong>Contact:</strong> {{ s.contact_phone or 'Not available' }}</p>
+      {% if s.last_verified_at and not (s.last_verified_at|shelter_stale) %}
+        <div class="sh-verified">Verified: {{ s.last_verified_at|shelter_dt }}</div>
+      {% elif s.last_verified_at %}
+        <div class="sh-stale">Last verified {{ s.last_verified_at|shelter_dt }}. May be out of date.</div>
+      {% else %}
+        <div class="sh-stale">Not yet verified by staff.</div>
+      {% endif %}
+    </article>
+  {% else %}
+    <p>No shelters match your search.</p>
+  {% endfor %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if points %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  const points = {{ points|tojson }};
+  const map = L.map('sh-map');
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19, attribution: '&copy; OpenStreetMap contributors'
+  }).addTo(map);
+  const bounds = [];
+  points.forEach(p => {
+    const box = document.createElement('div');
+    const title = document.createElement('strong'); title.textContent = p.name;
+    const addr = document.createElement('div'); addr.textContent = p.address;
+    const link = document.createElement('a'); link.href = p.url; link.textContent = 'View details';
+    box.append(title, addr, link);
+    L.marker([p.lat, p.lng]).addTo(map).bindPopup(box);
+    bounds.push([p.lat, p.lng]);
+  });
+  if (bounds.length === 1) { map.setView(bounds[0], 13); } else { map.fitBounds(bounds, {padding: [30, 30]}); }
+</script>
+{% endif %}
+{% endblock %}

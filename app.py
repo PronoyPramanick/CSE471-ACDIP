@@ -42,6 +42,11 @@ app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 db.init_app(app)
 migrate = Migrate(app, db)
 
+# Shelter Locator + Shelter Facilities Information (see shelters.py)
+from shelters import shelters_bp  # noqa: E402
+
+app.register_blueprint(shelters_bp)
+
 
 class User(db.Model):
     __tablename__ = "users"
