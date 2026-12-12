@@ -94,12 +94,13 @@
         <div class="notice {{ category }}">{{ message }}</div>
       {% endfor %}
     {% endwith %}
-{% if tracking_code %}
+
+{% if reference_code %}
 <div class="emergency-note">
     <h2>Rescue Request Submitted Successfully!</h2>
     <p>Your request has been saved.</p>
-    <p>Your tracking code is:</p>
-    <h2>{{ tracking_code }}</h2>
+    <p>Your reference code is:</p>
+    <h2>{{ reference_code }}</h2>
     <p>Please save this code for future reference.</p>
     <a href="{{ url_for('rescue_request') }}">Submit another rescue request</a>
     <br><br>
@@ -108,29 +109,38 @@
 {% else %}
 <form method="POST" action="{{ url_for('submit_rescue_request') }}">
 
-      <div class="rescue-grid">
+    <div class="rescue-grid">
         <div>
-          <label for="contact_name">Your name *</label>
-          <input id="contact_name" name="contact_name" maxlength="100"
-                 required placeholder="Enter your full name">
+            <label for="contact_name">Your name *</label>
+            <input id="contact_name" name="contact_name"
+                   maxlength="150" required>
         </div>
         <div>
-          <label for="phone">Contact phone *</label>
-          <input id="phone" name="phone" type="tel" maxlength="30"
-                 required placeholder="Your phone number">
+            <label for="phone">Contact phone *</label>
+            <input id="phone" name="phone" type="tel"
+                   maxlength="30" required>
         </div>
-      </div>
+    </div>
 
-      <label for="location">Emergency location *</label>
-      <input id="location" name="location" maxlength="200"
-             required placeholder="Area, road, village or address">
+    <label for="contact_email">Email address</label>
+    <input id="contact_email" name="contact_email"
+           type="email" maxlength="255">
 
-      <label for="landmark">Nearby landmark</label>
-      <input id="landmark" name="landmark" maxlength="200"
-             placeholder="School, mosque, market, etc.">
+    <label for="area_id">Administrative area *</label>
+    <select id="area_id" name="area_id" required>
+        <option value="">Select your area</option>
+        {% for area in areas %}
+            <option value="{{ area.id }}">{{ area.area_name }} ({{ area.area_type }})</option>
+        {% endfor %}
+    </select>
 
-      <label for="disaster_type">Type of emergency *</label>
-      <select id="disaster_type" name="disaster_type" required>
+    <label for="location_text">Detailed emergency location *</label>
+    <textarea id="location_text" name="location_text"
+              maxlength="500" required
+              placeholder="Enter road, village, house number or nearby landmark..."></textarea>
+
+    <label for="disaster_type">Type of emergency *</label>
+    <select id="disaster_type" name="disaster_type" required>
         <option value="">Select emergency type</option>
         <option value="Flood">Flood</option>
         <option value="Fire">Fire</option>
@@ -139,42 +149,44 @@
         <option value="Landslide">Landslide</option>
         <option value="Building Collapse">Building Collapse</option>
         <option value="Other">Other</option>
-      </select>
+    </select>
 
-      <div class="rescue-grid">
+    <div class="rescue-grid">
         <div>
-          <label for="people_count">Number of people affected *</label>
-          <input id="people_count" name="people_count" type="number"
-                 min="1" max="10000" required placeholder="e.g. 5">
+            <label for="people_count">Number of people affected *</label>
+            <input id="people_count" name="people_count"
+                   type="number" min="1" max="10000" required>
         </div>
         <div>
-          <label for="danger_level">Current danger level *</label>
-          <select id="danger_level" name="danger_level" required>
-            <option value="">Select danger level</option>
-            <option value="Low">Low</option>
-            <option value="Medium">Medium</option>
-            <option value="High">High</option>
-            <option value="Critical">Critical</option>
-          </select>
+            <label for="danger_level">Current danger level *</label>
+            <select id="danger_level" name="danger_level" required>
+                <option value="">Select danger level</option>
+                <option value="Low">Low</option>
+                <option value="Medium">Medium</option>
+                <option value="High">High</option>
+                <option value="Critical">Critical</option>
+            </select>
         </div>
-      </div>
+    </div>
 
-      <label for="description">Describe the emergency *</label>
-      <textarea id="description" name="description" maxlength="2000"
-                required placeholder="Explain what happened and what help is needed..."></textarea>
+    <label for="description">Describe the emergency *</label>
+    <textarea id="description" name="description"
+              maxlength="2000" required
+              placeholder="Explain what happened and what help is needed..."></textarea>
 
-      <div class="emergency-note">
+    <div class="emergency-note">
         <strong>Important:</strong> Submitting this form does not guarantee
         immediate rescue. If you are in immediate danger, contact local
         emergency services and follow official instructions.
-      </div>
+    </div>
 
-      <div class="rescue-actions">
+    <div class="rescue-actions">
         <a href="{{ url_for('login') }}">Back</a>
         <button class="submit-button" type="submit">Submit Rescue Request</button>
-      </div>
-       </form>
+    </div>
+</form>
 {% endif %}
+
   </main>
 </body>
 </html>
