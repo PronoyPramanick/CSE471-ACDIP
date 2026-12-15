@@ -15,7 +15,7 @@ from sqlalchemy import URL, case, func, or_, text
 from werkzeug.security import check_password_hash, generate_password_hash
 from google import genai
 
-from damage import Area, bp as damage_bp
+from damage import Area, bp as damage_bp, staff_only
 from missing_found import bp as person_reports_bp
 from volunteer import bp as volunteer_bp
 from extensions import db
@@ -282,7 +282,46 @@ def submit_rescue_request():
         flash("Unable to submit your request. Please try again.", "error")
         return redirect(url_for("rescue_request"))
 
+@app.route("/admin/rescue-requests", methods=["GET", "POST"])
+@staff_only
+def admin_rescue_requests():
+      if request.method == "POST":
+        reference_code = request.form.get("reference_code", "").strip()
+        new_status = request.form.get("request_status", "").strip()
 
+        allowed_statuses = {
+            "PENDING", "IN_PROGRESS", "FAILED", "RESOLVED"
+        }
+
+        rescue = RescueRequest.query.filter_by(
+            reference_code=reference_code
+        ).first()
+
+        if not rescue or new_status not in allowed_statuses:
+            flash("Invalid rescue request or status.", "error")
+        else:
+            rescue.request_status = new_status
+            rescue.resolved_at = (
+                datetime.now(timezone.utc)
+                if new_status == "RESOLVED" else None
+            )
+            rescue.latest_public_update = (
+                f"Your rescue request status is now "
+                f"{new_status.replace('_', ' ').title()}."
+            )
+            db.session.commit()
+            flash("Rescue request status updated.", "success")
+
+        return redirect(url_for("admin_rescue_requests"))
+
+    requests_list = RescueRequest.query.order_by(
+        RescueRequest.submitted_at.desc()
+    ).all()
+
+    return render_template(
+        "rescue_admin.html",
+        requests_list=requests_list
+    )
 
 # LOGIN
 @app.route("/", methods=["GET", "POST"])

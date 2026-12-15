@@ -1,10 +1,14 @@
-
+```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Track Rescue Request - SURAKSHA</title>
+
+    <link rel="stylesheet"
+          href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
     <style>
         body {
             font-family: Arial, sans-serif;
@@ -43,8 +47,19 @@
             border-radius: 8px;
         }
         .error { color: #c62828; margin-top: 15px; }
+        #rescueMap {
+            height: 350px;
+            width: 100%;
+            margin-top: 15px;
+            border-radius: 8px;
+        }
+        .status {
+            font-weight: bold;
+            color: #173b63;
+        }
     </style>
 </head>
+
 <body>
 <div class="container">
     <h1>Track Your Rescue Request</h1>
@@ -67,16 +82,61 @@
     {% if rescue_request %}
         <div class="result">
             <h2>Request Details</h2>
-            <p><strong>Reference Code:</strong> {{ rescue_request.reference_code }}</p>
-            <p><strong>Status:</strong> {{ rescue_request.request_status }}</p>
-            <p><strong>Submitted:</strong> {{ rescue_request.submitted_at }}</p>
+
+            <p><strong>Reference Code:</strong>
+                {{ rescue_request.reference_code }}
+            </p>
+
+            <p><strong>Status:</strong>
+                <span class="status">
+                    {{ rescue_request.request_status.replace('_', ' ').title() }}
+                </span>
+            </p>
+
+            <p><strong>Submitted:</strong>
+                {{ rescue_request.submitted_at }}
+            </p>
+
             <p><strong>Latest Update:</strong>
                 {{ rescue_request.latest_public_update or "No updates available yet." }}
             </p>
+
+            <h3>Emergency Location</h3>
+
+            {% if rescue_request.latitude is not none
+                  and rescue_request.longitude is not none %}
+                <div id="rescueMap"></div>
+            {% else %}
+                <p>Map location is not available yet. GPS coordinates have not been recorded for this request.</p>
+            {% endif %}
         </div>
     {% endif %}
 
     <p><a href="/">Back to Home</a></p>
 </div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+{% if rescue_request and rescue_request.latitude is not none
+      and rescue_request.longitude is not none %}
+<script>
+    const latitude = {{ rescue_request.latitude }};
+    const longitude = {{ rescue_request.longitude }};
+
+    const map = L.map('rescueMap').setView(
+        [latitude, longitude], 14
+    );
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    L.marker([latitude, longitude])
+        .addTo(map)
+        .bindPopup('Emergency Location')
+        .openPopup();
+</script>
+{% endif %}
+
 </body>
 </html>
