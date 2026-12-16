@@ -114,7 +114,7 @@ class InventoryTransaction(db.Model):
     quantity = db.Column(db.Numeric(14, 3), nullable=False)
     reference_text = db.Column(db.String(100))
     notes = db.Column(db.Text)
-    performed_by = db.Column(Uuid, db.ForeignKey("staff_users.id"))
+    performed_by = db.Column(Uuid, db.ForeignKey("staff_users.id"), nullable=False)
     occurred_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_now)
 
     location = db.relationship(InventoryLocation)
@@ -452,6 +452,22 @@ def location_form(location_id=None):
                            form=request.form if request.method == "POST" else None)
 
 
+def _seed_staff():
+    """A staff_users row to credit sample stock to (mirrors the admin login if needed)."""
+    from damage import Staff
+    staff = Staff.query.filter_by(is_active=True).order_by(Staff.created_at).first()
+    if staff:
+        return staff
+    admin = db.session.execute(db.text(
+        "SELECT name, email, password_hash FROM users WHERE role = 'admin' ORDER BY id LIMIT 1")).first()
+    if not admin:
+        return None
+    staff = Staff(full_name=admin.name, email=admin.email, password_hash=admin.password_hash)
+    db.session.add(staff)
+    db.session.flush()
+    return staff
+
+
 # ---- CLI: flask --app app inventory seed ---------------------------------------------------------
 @inventory_bp.cli.command("seed")
 @click.option("--sample-data", is_flag=True, help="Also add clearly-labelled [SAMPLE] locations and stock for demos.")
@@ -487,8 +503,11 @@ def seed(sample_data, remove_sample):
         click.echo("No active administrative area exists yet, so sample locations cannot be added. "
                    "Run 'flask --app app shelters seed --sample-data' first or ask the team to add areas.")
         return
-    from damage import Staff
-    staff = Staff.query.filter_by(is_active=True).order_by(Staff.created_at).first()
+    staff = _seed_staff()
+    if staff is None:
+        click.echo("No staff record found (stock history must name who did it). "
+                   "Sign in to the app once as the admin, then run this command again.")
+        return
     created = 0
     for name, address, stock in SAMPLE_LOCATIONS:
         if InventoryLocation.query.filter_by(location_name=name).first():
@@ -505,7 +524,7 @@ def seed(sample_data, remove_sample):
                                                 quantity=Decimal(0), updated_at=_now()))
                 continue
             apply_stock_change(loc.id, item.id, Decimal(qty), TYPE_IN,
-                               staff.id if staff else None, "SAMPLE-OPENING", "Sample data")
+                               staff.id, "SAMPLE-OPENING", "Sample data")
             db.session.flush()
         created += 1
     db.session.commit()
