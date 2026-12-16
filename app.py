@@ -1,6 +1,8 @@
 
 import os
-from datetime import datetime, timedelta
+import secrets
+import uuid
+from datetime import datetime, timedelta, timezone
 
 import click
 from dotenv import load_dotenv
@@ -106,29 +108,6 @@ class DisasterAlert(db.Model):
 app.register_blueprint(damage_bp)
 app.register_blueprint(volunteer_bp)
 app.register_blueprint(person_reports_bp)
-
-    id = db.Column(db.Uuid(as_uuid=True), primary_key=True)
-
-    parent_area_id = db.Column(
-        db.Uuid(as_uuid=True),
-        db.ForeignKey("administrative_areas.id"),
-        nullable=True
-    )
-
-    area_name = db.Column(db.String(150), nullable=False)
-    area_type = db.Column(db.String(30), nullable=False)
-    area_code = db.Column(db.String(50), unique=True, nullable=True)
-
-    latitude = db.Column(db.Numeric(9, 6), nullable=True)
-    longitude = db.Column(db.Numeric(9, 6), nullable=True)
-
-    is_active = db.Column(db.Boolean, nullable=False, default=True)
-
-    created_at = db.Column(
-        db.DateTime(timezone=True),
-        nullable=False,
-        default=lambda: datetime.now(timezone.utc)
-    )
 
 
 # RESCUE REQUEST MODEL
