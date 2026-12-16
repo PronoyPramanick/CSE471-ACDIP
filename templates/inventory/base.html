@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d2435">
+  <title>{% block title %}Relief inventory{% endblock %} | SURAKSHA</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='login.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='shelters.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='inventory.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='theme.css') }}">
+</head>
+<body class="dashboard-page">
+  <main class="dashboard-shell">
+    <header class="dashboard-header">
+      <a class="brand dashboard-brand" href="{{ url_for('inventory.stock_list') }}">
+        <span class="brand-mark" aria-hidden="true">S</span>
+        <span><strong>SURAKSHA</strong><small>Relief Resource Inventory</small></span>
+      </a>
+      <div class="dashboard-account">
+        <a class="logout-button" href="{{ url_for('dashboard') }}" style="text-decoration:none">Dashboard</a>
+        <form action="{{ url_for('logout') }}" method="post"><button class="logout-button" type="submit">Sign out</button></form>
+      </div>
+    </header>
+
+    <section class="dashboard-intro">
+      <div>
+        <p class="eyebrow form-eyebrow">{% block eyebrow %}STAFF TOOLS{% endblock %}</p>
+        <h1>{% block heading %}Relief inventory{% endblock %}</h1>
+        {% block intro %}{% endblock %}
+      </div>
+    </section>
+
+    <nav class="sh-nav" aria-label="Inventory pages">
+      {% set ep = request.endpoint %}
+      <a href="{{ url_for('inventory.stock_list') }}" class="{{ 'active' if ep == 'inventory.stock_list' }}">Current stock</a>
+      <a href="{{ url_for('inventory.stock_update') }}" class="{{ 'active' if ep == 'inventory.stock_update' }}">Update stock</a>
+      <a href="{{ url_for('inventory.history') }}" class="{{ 'active' if ep == 'inventory.history' }}">History</a>
+      <a href="{{ url_for('inventory.item_list') }}" class="{{ 'active' if ep in ('inventory.item_list', 'inventory.item_form') }}">Relief items</a>
+      <a href="{{ url_for('inventory.location_list') }}" class="{{ 'active' if ep in ('inventory.location_list', 'inventory.location_form') }}">Storage locations</a>
+    </nav>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="dashboard-notices">
+          {% for category, message in messages %}<div class="notice {{ category }}" role="alert">{{ message }}</div>{% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+    <footer class="dashboard-footer">SURAKSHA relief inventory. For authorised staff only.</footer>
+  </main>
+  <script src="{{ url_for('static', filename='theme.js') }}" data-authenticated="true" data-logout-url="{{ url_for('logout') }}" data-account-role="{{ session.get('user_role') }}"></script>
+</body>
+</html>

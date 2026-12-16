@@ -1,0 +1,27 @@
+{% extends "inventory/base.html" %}
+{% block title %}Storage locations{% endblock %}
+{% block heading %}Storage locations{% endblock %}
+{% block intro %}<p>Warehouses, depots and other places where relief stock is kept.</p>{% endblock %}
+{% block content %}
+<div class="sh-actions" style="margin-bottom:16px"><a class="sh-btn" href="{{ url_for('inventory.location_form') }}">+ Add storage location</a></div>
+<div class="sh-card">
+  <div class="sh-table-wrap">
+    <table class="sh-table">
+      <thead><tr><th>Location</th><th>District / area</th><th>Address</th><th>Active</th><th></th></tr></thead>
+      <tbody>
+      {% for l in locations %}
+        <tr class="{{ 'inv-inactive' if not l.is_active }}">
+          <td>{{ l.location_name }}</td>
+          <td>{{ l.area.area_name if l.area else '-' }}</td>
+          <td>{{ l.address_text or '-' }}</td>
+          <td>{{ 'Yes' if l.is_active else 'No' }}</td>
+          <td><a class="sh-btn small secondary" href="{{ url_for('inventory.location_form', location_id=l.id) }}">Edit</a></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5">No storage locations yet. Use "Add storage location".</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

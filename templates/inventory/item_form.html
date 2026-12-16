@@ -1,0 +1,28 @@
+{% extends "inventory/base.html" %}
+{% block title %}{{ 'Edit' if item else 'Add' }} relief item{% endblock %}
+{% block heading %}{{ 'Edit relief item' if item else 'Add relief item' }}{% endblock %}
+{% block content %}
+{% macro val(field, current) %}{{ form.get(field) if form else (current if current is not none else '') }}{% endmacro %}
+<div class="sh-card">
+  <form class="sh-form" method="post">
+    <input type="hidden" name="csrf_token" value="{{ inventory_csrf_token() }}">
+    <label>Item name *
+      <input name="item_name" maxlength="150" required value="{{ val('item_name', item.item_name if item) }}"></label>
+    <label>Unit *
+      <input name="unit_name" maxlength="40" required placeholder="packs, litres, pieces..." value="{{ val('unit_name', item.unit_name if item) }}"></label>
+    <label>Low-stock threshold
+      <input name="low_stock_threshold" inputmode="decimal" value="{{ val('low_stock_threshold', (item.low_stock_threshold|inv_qty) if item else '0') }}"></label>
+    <p class="sh-muted" style="align-self:end">Stock at or below this level is flagged as low. Use 0 for no warning.</p>
+    <label class="wide">Description
+      <textarea name="description" rows="2">{{ val('description', item.description if item) }}</textarea></label>
+    {% if item %}
+      <label class="wide check"><input type="checkbox" name="is_active" {{ 'checked' if (form.get('is_active') if form else item.is_active) }}>
+        Active (untick to hide it from stock lists and the update form; history is kept)</label>
+    {% endif %}
+    <div class="wide sh-actions">
+      <button class="sh-btn" type="submit">Save item</button>
+      <a class="sh-btn secondary" href="{{ url_for('inventory.item_list') }}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

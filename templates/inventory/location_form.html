@@ -1,0 +1,32 @@
+{% extends "inventory/base.html" %}
+{% block title %}{{ 'Edit' if loc else 'Add' }} storage location{% endblock %}
+{% block heading %}{{ 'Edit storage location' if loc else 'Add storage location' }}{% endblock %}
+{% block content %}
+{% macro val(field, current) %}{{ form.get(field) if form else (current if current is not none else '') }}{% endmacro %}
+<div class="sh-card">
+  {% if not areas %}
+    <p class="notice error">No districts or areas exist yet in <code>administrative_areas</code>. Ask the team to add them.</p>
+  {% endif %}
+  <form class="sh-form" method="post">
+    <input type="hidden" name="csrf_token" value="{{ inventory_csrf_token() }}">
+    <label class="wide">Location name *
+      <input name="location_name" maxlength="200" required value="{{ val('location_name', loc.location_name if loc) }}"></label>
+    <label class="wide">Address *
+      <textarea name="address_text" rows="2" required>{{ val('address_text', loc.address_text if loc) }}</textarea></label>
+    <label>District / area *
+      {% set chosen = (form.get('area_id') if form else ((loc.area_id|string) if loc and loc.area_id else '')) %}
+      <select name="area_id" required>
+        <option value="" disabled {{ 'selected' if not chosen }}>Select area</option>
+        {% for a in areas %}<option value="{{ a.id }}" {{ 'selected' if a.id|string == chosen }}>{{ a.area_name }}{% if a.area_type %} ({{ a.area_type }}){% endif %}</option>{% endfor %}
+      </select></label>
+    {% if loc %}
+      <label class="wide check"><input type="checkbox" name="is_active" {{ 'checked' if (form.get('is_active') if form else loc.is_active) }}>
+        Active (untick to hide it from stock lists and the update form; history is kept)</label>
+    {% endif %}
+    <div class="wide sh-actions">
+      <button class="sh-btn" type="submit">Save location</button>
+      <a class="sh-btn secondary" href="{{ url_for('inventory.location_list') }}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

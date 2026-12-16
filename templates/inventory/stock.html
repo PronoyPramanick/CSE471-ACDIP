@@ -1,0 +1,56 @@
+{% extends "inventory/base.html" %}
+{% block title %}Current stock{% endblock %}
+{% block heading %}Current stock{% endblock %}
+{% block intro %}<p>Quantities by storage location. Rows turn amber when stock is at or below the item's low-stock threshold, and red when it has run out.</p>{% endblock %}
+{% block content %}
+<div class="inv-summary">
+  <a class="ok" href="{{ url_for('inventory.stock_list', status='ok') }}"><strong>{{ counts.ok }}</strong><span>In stock</span></a>
+  <a class="low" href="{{ url_for('inventory.stock_list', status='low') }}"><strong>{{ counts.low }}</strong><span>Low stock</span></a>
+  <a class="out" href="{{ url_for('inventory.stock_list', status='out') }}"><strong>{{ counts.out }}</strong><span>Out of stock</span></a>
+</div>
+{% if counts.low or counts.out %}
+  <div class="notice error" role="alert">Possible shortage: {{ counts.low }} low and {{ counts.out }} out of stock.
+    <a href="{{ url_for('inventory.stock_list', status='attention') }}">Show only these</a></div>
+{% endif %}
+<form class="sh-filters" method="get">
+  <label>Location
+    <select name="location"><option value="">All locations</option>
+      {% for l in locations %}<option value="{{ l.id }}" {{ 'selected' if l.id|string == sel_location }}>{{ l.location_name }}</option>{% endfor %}
+    </select></label>
+  <label>Item
+    <select name="item"><option value="">All items</option>
+      {% for i in items %}<option value="{{ i.id }}" {{ 'selected' if i.id|string == sel_item }}>{{ i.item_name }}</option>{% endfor %}
+    </select></label>
+  <label>Status
+    <select name="status">
+      <option value="">Any</option>
+      <option value="attention" {{ 'selected' if status == 'attention' }}>Low or out</option>
+      {% for key, label in labels.items() %}<option value="{{ key }}" {{ 'selected' if status == key }}>{{ label }}</option>{% endfor %}
+    </select></label>
+  <button class="sh-btn" type="submit">Filter</button>
+  <a class="sh-btn secondary" href="{{ url_for('inventory.stock_list') }}">Reset</a>
+  <a class="sh-btn" href="{{ url_for('inventory.stock_update') }}">Update stock</a>
+</form>
+<div class="sh-card">
+  <div class="sh-table-wrap">
+    <table class="sh-table">
+      <thead><tr><th>Item</th><th>Storage location</th><th class="inv-num">Quantity</th><th class="inv-num">Low-stock threshold</th><th>Status</th><th>Last updated</th><th></th></tr></thead>
+      <tbody>
+      {% for r in rows %}{% set b = r.b %}
+        <tr class="{{ 'inv-row-' ~ r.status if r.status != 'ok' }}">
+          <td>{{ b.item.item_name }}</td>
+          <td>{{ b.location.location_name }}</td>
+          <td class="inv-num">{{ b.quantity|inv_qty }} {{ b.item.unit_name }}</td>
+          <td class="inv-num">{{ b.item.low_stock_threshold|inv_qty }}</td>
+          <td><span class="inv-status {{ r.status }}">{{ labels[r.status] }}</span></td>
+          <td>{{ b.updated_at|inv_dt }}</td>
+          <td><a class="sh-btn small secondary" href="{{ url_for('inventory.stock_update', item_id=b.relief_item_id, location_id=b.inventory_location_id) }}">Update</a></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="7">No stock recorded{% if sel_item or sel_location or status %} for this filter{% endif %}. Use "Update stock" to add some.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
