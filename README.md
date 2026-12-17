@@ -172,3 +172,4 @@ Under development.
 
 Public: `/damage/report`, `/damage`. Staff: `/staff/damage` (sign in as Administrator).
 Photos are saved in `instance/damage_photos` (or `UPLOAD_DIR`). Test: `python test_damage.py`.
+<!-- GitHub contribution verification test -->
