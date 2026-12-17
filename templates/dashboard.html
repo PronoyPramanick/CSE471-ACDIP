@@ -18,8 +18,11 @@
       <a href="{{ url_for('alerts_dashboard') }}">Disaster alerts</a>
       <a href="{{ url_for('disaster_dashboard') }}">Disaster news</a>
       <a href="{{ url_for('person_reports.index') }}">Missing &amp; found</a>
+      <a href="{{ url_for('rescue_request') }}">Request rescue</a>
+      <a href="{{ url_for('rescue_track') }}">Track rescue</a>
       {% if session.get('user_role') == 'admin' %}<a href="{{ url_for('shelters.staff_list') }}">Manage shelters</a>
       <a href="{{ url_for('inventory.stock_list') }}">Relief inventory</a>
+      <a href="{{ url_for('admin_rescue_requests') }}">Manage rescue requests</a>
       {% else %}<a href="{{ url_for('shelters.shelter_list') }}">Shelter information</a>{% endif %}
       <a href="{{ url_for('damage.submit') }}">Report damage</a>
       <a href="{{ url_for('volunteer.apply') }}">Volunteer</a>
@@ -65,9 +68,12 @@
       <a class="feature-button feature-alerts" href="{{ url_for('alerts_dashboard') }}"><span class="feature-icon" aria-hidden="true">!</span><span><strong>Disaster alerts</strong><small>Current warnings and updates</small></span><b aria-hidden="true">&#8594;</b></a>
       <a class="feature-button feature-news" href="{{ url_for('disaster_dashboard') }}"><span class="feature-icon" aria-hidden="true">&#9675;</span><span><strong>Disaster news</strong><small>News and past statistics</small></span><b aria-hidden="true">&#8594;</b></a>
       <a class="feature-button feature-people" href="{{ url_for('person_reports.index') }}"><span class="feature-icon" aria-hidden="true">&#9825;</span><span><strong>Missing &amp; found</strong><small>Search submitted reports</small></span><b aria-hidden="true">&#8594;</b></a>
+      <a class="feature-button feature-damage" href="{{ url_for('rescue_request') }}"><span class="feature-icon" aria-hidden="true">&#9888;</span><span><strong>Request rescue</strong><small>Submit an emergency rescue request</small></span><b aria-hidden="true">&#8594;</b></a>
+      <a class="feature-button feature-damage" href="{{ url_for('rescue_track') }}"><span class="feature-icon" aria-hidden="true">&#8982;</span><span><strong>Track rescue request</strong><small>Check status with your reference code</small></span><b aria-hidden="true">&#8594;</b></a>
       {% if session.get('user_role') == 'admin' %}
         <a class="feature-button feature-shelters" href="{{ url_for('shelters.staff_list') }}"><span class="feature-icon" aria-hidden="true">&#8982;</span><span><strong>Manage shelters</strong><small>Manage shelters and facilities</small></span><b aria-hidden="true">&#8594;</b></a>
         <a class="feature-button feature-shelters" href="{{ url_for('inventory.stock_list') }}"><span class="feature-icon" aria-hidden="true">&#9638;</span><span><strong>Relief inventory</strong><small>Track relief stock and shortages</small></span><b aria-hidden="true">&#8594;</b></a>
+        <a class="feature-button feature-shelters" href="{{ url_for('admin_rescue_requests') }}"><span class="feature-icon" aria-hidden="true">&#9881;</span><span><strong>Manage rescue requests</strong><small>Review requests and update their status</small></span><b aria-hidden="true">&#8594;</b></a>
       {% else %}
         <a class="feature-button feature-shelters" href="{{ url_for('shelters.shelter_list') }}"><span class="feature-icon" aria-hidden="true">&#8982;</span><span><strong>Shelter information</strong><small>Find shelters and facilities</small></span><b aria-hidden="true">&#8594;</b></a>
       {% endif %}
