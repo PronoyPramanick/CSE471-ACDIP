@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ status_code }} — SURAKSHA</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 3rem auto; max-width: 42rem; padding: 0 1rem; color: #18312b; }
+    main { border: 1px solid #d7e2dd; border-radius: 12px; padding: 2rem; }
+    a { color: #087f5b; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Error {{ status_code }}</h1>
+    <p>{{ message }}</p>
+    <a href="{{ url_for('dashboard') }}">Return to the dashboard</a>
+  </main>
+</body>
+</html>
