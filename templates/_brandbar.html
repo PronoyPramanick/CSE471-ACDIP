@@ -1,0 +1,9 @@
+{% macro brandbar(href, subtitle='Disaster Management System', action_url=None, action_label='Dashboard') -%}
+<header class="site-brandbar">
+  <a class="site-brandbar-logo" href="{{ href }}" aria-label="SURAKSHA home">
+    <span class="site-brandbar-mark" aria-hidden="true"><svg viewBox="0 0 64 72" fill="none"><path d="M32 3 58 13v22c0 16-10 27-26 34C16 62 6 51 6 35V13L32 3Z"/><path d="M17 35h30M22 31l10-11 10 11M25 48c5-5 9 5 14 0s8 1 10 1"/><path d="M32 24v9"/></svg></span>
+    <span><strong>SURAKSHA</strong><small>{{ subtitle }}</small></span>
+  </a>
+  {% if action_url %}<a class="site-brandbar-action" href="{{ action_url }}">{{ action_label }}</a>{% endif %}
+</header>
+{%- endmacro %}

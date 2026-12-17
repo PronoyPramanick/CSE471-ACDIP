@@ -1,0 +1,38 @@
+{% from "_brandbar.html" import brandbar %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Edit person report | SURAKSHA</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='login.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='person_reports.css', v=6) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='theme.css', v=2) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='brand_ui.css', v=3) }}">
+</head>
+<body class="dashboard-page">
+  {{ brandbar(url_for('dashboard'), 'Missing & Found', url_for('dashboard')) }}
+
+  <main class="dashboard-shell person-shell public-detail-shell">
+    <a class="public-detail-back" href="{{ url_for('person_reports.public_report_detail', report_id=report.id) }}">← Back to report</a>
+    <section class="public-detail-card">
+      <p class="person-kicker"><span></span> CITIZEN REPORT OWNER</p>
+      <h1>Edit report details</h1>
+      <p class="edit-report-note">Update the information in your report. Case status is managed separately by authorized staff.</p>
+      {% if errors %}<div class="form-errors"><ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul></div>{% endif %}
+      <form method="post" enctype="multipart/form-data" class="edit-report-form">
+        <input type="hidden" name="csrf_token" value="{{ person_report_csrf_token() }}">
+        <label>Name {% if report.report_type == 'MISSING' %}<em>Required</em>{% endif %}<input name="person_name" maxlength="150" value="{{ form.get('person_name', report.person_name or '') }}"></label>
+        <label>Approximate age<input type="number" name="approximate_age" min="0" max="130" value="{{ form.get('approximate_age', report.approximate_age if report.approximate_age is not none else '') }}"></label>
+        <label>District<select name="area_id"><option value="">Not provided</option>{% for area in areas %}<option value="{{ area.id }}" {{ 'selected' if form.get('area_id', report.area_id|string if report.area_id else '') == area.id|string }}>{{ area.area_name }}</option>{% endfor %}</select></label>
+        <label>Last seen / found location<textarea name="last_seen_or_found_location" minlength="5" maxlength="500" required>{{ form.get('last_seen_or_found_location', report.last_seen_or_found_location) }}</textarea></label>
+        <label>Physical description<textarea name="physical_description" minlength="10" maxlength="3000" required>{{ form.get('physical_description', report.physical_description or '') }}</textarea></label>
+        <label>Date and time<input type="datetime-local" name="incident_at" value="{{ incident_value }}" required></label>
+        <label>Replace or add photo <small>Optional · JPG, PNG or WEBP · up to 5 MB{% if report.photos %} · a new photo replaces the current one{% endif %}</small><input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label>
+        <label class="person-consent"><input type="checkbox" name="public_photo_consent" value="yes" {{ 'checked' if form.get('public_photo_consent') == 'yes' or (not form and report.public_photo_consent) }}><span>I consent to this report photo appearing publicly.</span></label>
+        <label>Safe contact method (private unless reporter consented)<textarea name="safe_contact_method" minlength="5" maxlength="500" required>{{ form.get('safe_contact_method', report.safe_contact_method) }}</textarea></label>
+        <div class="edit-report-actions"><button type="submit">Save report</button><a href="{{ url_for('person_reports.public_report_detail', report_id=report.id) }}">Cancel</a></div>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

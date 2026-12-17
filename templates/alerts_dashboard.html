@@ -4,18 +4,20 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0d2435">
   <title>Disaster alerts | SURAKSHA</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='login.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='login.css', v=2) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='disaster.css', v=3) }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='theme.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='brand_ui.css', v=3) }}">
 </head>
 <body class="dashboard-page">
   <main class="dashboard-shell">
     <header class="dashboard-header">
-      <a class="brand dashboard-brand" href="{{ url_for('dashboard') }}"><span class="brand-mark" aria-hidden="true">S</span><span><strong>SURAKSHA</strong><small>Disaster Management System</small></span></a>
-      <div class="dashboard-account"><span>{{ name }} <small>{{ role|capitalize }}</small></span><a class="logout-button" href="{{ url_for('dashboard') }}">Dashboard</a></div>
+      <a class="brand dashboard-brand" href="{{ url_for('alerts_dashboard') }}"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 64 72" fill="none"><path d="M32 3 58 13v22c0 16-10 27-26 34C16 62 6 51 6 35V13L32 3Z"/><path d="M17 35h30M22 31l10-11 10 11M25 48c5-5 9 5 14 0s8 1 10 1"/><path d="M32 24v9"/></svg></span><span><strong>SURAKSHA</strong><small>Disaster Management System</small></span></a>
+      <div class="dashboard-account"><span>{{ name }} <small>{{ role|capitalize }}</small></span>{% if authenticated %}<a class="logout-button" href="{{ url_for('dashboard') }}">Dashboard</a>{% else %}<a class="logout-button" href="{{ url_for('login') }}">Sign in</a>{% endif %}</div>
     </header>
 
     <section class="dashboard-intro">
-      <div><p class="eyebrow form-eyebrow">COMMUNITY RESPONSE</p><h1>Disaster alerts</h1><p>Current warnings and safety updates for your community.</p></div>
+      <div><p class="eyebrow form-eyebrow">COMMUNITY RESPONSE</p><h1>Disaster alerts</h1><p>Current and past staff-published alerts. Official warnings are shown only when verified by authorized staff.</p><a href="{{ url_for('affected_areas') }}">Affected areas &amp; severity information</a></div>
       <div class="alert-count"><strong>{{ active_alert_count }}</strong><span>active alert{{ '' if active_alert_count == 1 else 's' }}</span></div>
     </section>
 
@@ -25,52 +27,70 @@
 
     {% if role == 'admin' %}
       <section class="admin-alert-panel" aria-labelledby="publish-alert-heading">
-        <div class="panel-heading"><div><p class="eyebrow form-eyebrow">ADMIN TOOLS</p><h2 id="publish-alert-heading">Publish an alert</h2></div><span class="admin-badge">Administrator</span></div>
+        <div class="panel-heading"><div><p class="eyebrow form-eyebrow">ADMIN TOOLS</p><h2 id="publish-alert-heading">Create and publish an alert</h2></div><span class="admin-badge">Administrator</span></div>
         <form class="alert-form" method="post" action="{{ url_for('create_alert') }}">
           <div class="alert-form-grid">
-            <label class="wide-field">Alert title<input name="title" type="text" maxlength="160" placeholder="Example: Flood warning for Sylhet" required></label>
-            <label>Disaster type<select name="category" required><option value="" disabled selected>Select type</option><option value="cyclone">Cyclone</option><option value="flood">Flood</option><option value="fire">Fire</option><option value="landslide">Landslide</option><option value="earthquake">Earthquake</option><option value="other">Other</option></select></label>
-            <label>Severity<select name="severity" required><option value="" disabled selected>Select severity</option><option value="critical">Critical</option><option value="high">High</option><option value="moderate">Moderate</option><option value="information">Information</option></select></label>
-            <label class="wide-field">Affected location<input name="location" type="text" maxlength="160" placeholder="District, upazila, or community" required></label>
-            <label class="wide-field">Alert details and safety guidance<textarea name="details" rows="4" required></textarea></label>
+            <label class="wide-field">Alert title<input name="title" type="text" maxlength="160" required></label>
+            <label>Disaster type<select name="category" required><option value="" disabled selected>Select type</option>{% for value in ['cyclone','flood','fire','landslide','earthquake','other'] %}<option value="{{ value }}">{{ value|title }}</option>{% endfor %}</select></label>
+            <label>Severity<select name="severity" required>{% for value in ['critical','high','moderate','information'] %}<option value="{{ value }}">{{ value|title }}</option>{% endfor %}</select></label>
+            <fieldset class="wide-field district-checkboxes"><legend>Affected districts (select one or more)</legend>{% for district in districts %}<label><input type="checkbox" name="district_ids" value="{{ district.id }}">{{ district.area_name }}</label>{% endfor %}</fieldset>
+            <label class="wide-field">Information source<input name="source" type="text" maxlength="500" placeholder="Official agency, bulletin, or source URL"></label>
+            <label>Expiry time (Bangladesh time)<input name="expires_at" type="datetime-local" required></label>
+            <label class="wide-field">Description and safety instructions<textarea name="details" rows="4" required></textarea></label>
           </div>
           <button class="submit-button publish-button" type="submit">Publish alert</button>
+          <p class="severity-source-note">Publishing confirms the information has been checked by the authorized admin. Add its source and expiry time.</p>
         </form>
       </section>
     {% endif %}
 
     <section class="alerts-section" aria-labelledby="active-alerts-heading">
-      <div class="section-heading"><div><p class="eyebrow form-eyebrow">LATEST UPDATES</p><h2 id="active-alerts-heading">Active alerts</h2></div><span class="updated-note">Newest first</span></div>
+      <div class="section-heading"><div><p class="eyebrow form-eyebrow">LATEST UPDATES</p><h2 id="active-alerts-heading">{{ 'Current and past alerts' if show_history else 'Current alerts' }}</h2></div><span class="updated-note">Newest first</span></div>
+      <p><a href="{{ url_for('alerts_dashboard', history=0 if show_history else 1) }}">{{ 'Show current alerts' if show_history else 'View past alerts' }}</a></p>
       <aside class="alert-reading-guide" aria-labelledby="alert-guide-heading">
-        <div class="alert-guide-heading"><span aria-hidden="true">i</span><div><h3 id="alert-guide-heading">How to read an alert</h3><p>প্রতিটি alert card-এর তথ্যের মানে নিচে দেওয়া হলো:</p></div></div>
+        <div class="alert-guide-heading"><span aria-hidden="true">i</span><div><h3 id="alert-guide-heading">অ্যালার্ট কীভাবে পড়বেন / How to read an alert</h3><p>প্রতিটি অ্যালার্টে ঘটনার ধরন, প্রভাবিত এলাকা, তথ্যসূত্র এবং হালনাগাদের সময় দেওয়া থাকে।<br>Each alert shows the event type, affected area, information source, and latest update time.</p></div></div>
         <ul>
-          <li><strong>Severity (Critical / High / Moderate / Information):</strong> কতটা জরুরি। Critical মানে তাৎক্ষণিক বিপদের সতর্কতা; High মানে দ্রুত সতর্ক হয়ে পদক্ষেপ নিন; Moderate মানে পরিস্থিতি নজরে রাখুন; Information মানে সাধারণ আপডেট।</li>
-          <li><strong>Flood / Cyclone:</strong> দুর্যোগের ধরন। <strong>Sylhet / Border Side Area:</strong> যে এলাকা সম্পর্কে সতর্কতা দেওয়া হয়েছে।</li>
-          <li><strong>Bold title:</strong> সতর্কতার শিরোনাম। তার নিচের লেখা হলো বিস্তারিত বা করণীয় নির্দেশনা। <strong>Published:</strong> সতর্কতাটি প্রকাশের সময় (UTC)।</li>
+          <li><strong>তীব্রতা / Severity:</strong><br>অনুমোদিত কর্মীরা তথ্য যাচাই করে পরিস্থিতির তীব্রতা নির্ধারণ করেন।<br>Authorized staff verify the information and assess the severity of the situation.</li>
+          <li><strong>দুর্যোগের ধরন ও প্রভাবিত জেলা / Disaster type and affected districts:</strong><br>কোন ধরনের ঘটনা ঘটেছে এবং কোন এলাকায় অ্যালার্টটি প্রযোজ্য তা দেখুন।<br>Check what kind of event occurred and which areas the alert applies to.</li>
+          <li><strong>তথ্যসূত্র ও প্রকাশের সময় / Source and publication time:</strong><br>তথ্যটি কোথা থেকে এসেছে এবং কখন প্রকাশিত হয়েছে তা যাচাই করুন। প্রকাশের আগে অনুমোদিত কর্মীরা তথ্য যাচাই করেন।<br>Check where the information came from and when it was published. Authorized staff verify it before publication.</li>
+          <li><strong>মেয়াদ / Expiry:</strong><br>প্রকাশিত অ্যালার্টের মেয়াদ শেষ হলে সেটি বর্তমান অ্যালার্টের তালিকা থেকে সরে যাবে।<br>When a published alert expires, it is removed from the current alerts list.</li>
         </ul>
-        <p class="alert-guide-note">নিজের এলাকার সরকারি নির্দেশনা অনুসরণ করুন।</p>
+        <p class="alert-guide-note">জরুরি পরিস্থিতিতে সরকারি ও জরুরি সেবার নির্দেশনা মেনে চলুন।<br>In an emergency, follow instructions from government authorities and emergency services.</p>
       </aside>
       <form class="alert-filters" method="get" action="{{ url_for('alerts_dashboard') }}" role="search">
+        {% if show_history %}<input type="hidden" name="history" value="1">{% endif %}
         <label class="alert-search-field"><span>Search alerts</span><input type="search" name="q" value="{{ search }}" placeholder="Title, location, or details" aria-label="Search alert title, location, or details"></label>
+        <label><span>District</span><select name="district"><option value="">All districts</option>{% for district in districts %}<option value="{{ district.id }}" {{ 'selected' if selected_district == district.id|string }}>{{ district.area_name }}</option>{% endfor %}</select></label>
         <label><span>Severity</span><select name="severity"><option value="">All severities</option>{% for value in ['critical','high','moderate','information'] %}<option value="{{ value }}" {{ 'selected' if selected_severity == value }}>{{ value|title }}</option>{% endfor %}</select></label>
         <label><span>Disaster type</span><select name="category"><option value="">All types</option>{% for value in ['cyclone','flood','fire','landslide','earthquake','other'] %}<option value="{{ value }}" {{ 'selected' if selected_category == value }}>{{ value|title }}</option>{% endfor %}</select></label>
         <button class="alert-filter-submit" type="submit">Search &amp; filter</button>
-        {% if search or selected_severity or selected_category %}<a class="alert-filter-clear" href="{{ url_for('alerts_dashboard') }}">Clear</a>{% endif %}
+        {% if search or selected_district or selected_severity or selected_category %}<a class="alert-filter-clear" href="{{ url_for('alerts_dashboard') }}">Clear</a>{% endif %}
       </form>
+      {% if selected_district and weather %}
+        <section class="weather-forecast-panel" aria-labelledby="weather-forecast-title">
+          <div class="panel-heading"><div><p class="eyebrow form-eyebrow">OPENWEATHER FORECAST</p><h2 id="weather-forecast-title">{{ selected_district_name }} weather outlook</h2></div>{% if weather.updated_at %}<span class="updated-note">Fetched {{ weather.updated_at }}</span>{% endif %}</div>
+          {% if weather.error %}<p class="weather-forecast-error" role="status">{{ weather.error }}</p>
+          {% else %}<p>Current: {{ weather.current.description|title }}, {{ weather.current.temperature if weather.current.temperature is not none else 'â€”' }} Â°C, wind {{ weather.current.wind_kmh }} km/h.</p><div class="weather-day-grid">{% for day in weather.days %}<article class="weather-day-card"><strong>{{ day.date }}</strong><span>{{ day.description|title }}</span><b>{% if day.min_temp is not none %}{{ day.min_temp }}â€“{{ day.max_temp }} Â°C{% else %}Temperature unavailable{% endif %}</b><small>Rain chance {{ day.rain_chance }}% Â· {{ day.rain_mm }} mm</small><small>Peak wind {{ day.wind_kmh }} km/h</small></article>{% endfor %}</div><p class="weather-forecast-source">{{ weather.source }}. Forecast information only; this is not an official warning and does not set staff severity.</p>{% endif %}
+        </section>
+      {% endif %}
+      <p class="severity-source-note">Severity shown on each alert is set by authorized staff. OpenWeather forecast data is separate and does not predict or change an alert's severity.</p>
       <p class="alert-result-count" aria-live="polite">Showing {{ [result_count, 30]|min }} of {{ result_count }} matching alert{{ '' if result_count == 1 else 's' }} ({{ active_alert_count }} active total)</p>
       {% if alerts %}
         <div class="alert-list">
           {% for alert in alerts %}
             <article class="alert-card severity-{{ alert.severity }}">
               <div class="alert-severity"><span aria-hidden="true"></span>{{ alert.severity|title }}</div>
-              <div class="alert-copy"><div class="alert-meta"><span class="alert-category-tag">{{ alert.category|title }}</span><span class="alert-location-tag">{{ alert.location }}</span></div><h3>{{ alert.title }}</h3><p class="alert-details">{{ alert.details }}</p><time datetime="{{ alert.created_at.isoformat() }}">Published {{ alert.created_at.strftime('%d %b %Y, %I:%M %p') }} UTC</time></div>
-              {% if role == 'admin' %}<form method="post" action="{{ url_for('resolve_alert', alert_id=alert.id) }}"><button class="resolve-button" type="submit">Mark resolved</button></form>{% endif %}
+              <div class="alert-copy"><div class="alert-meta"><span class="alert-category-tag">{{ alert.category|title }}</span><span class="alert-location-tag">{{ alert.location }}</span><span>{{ alert.status|title }}</span></div><h3>{{ alert.title }}</h3><p class="alert-details">{{ alert.details }}</p>{% if alert.source %}<p>Source: {{ alert.source }}</p>{% endif %}{% if alert.expires_at %}<p>Expires: {{ alert.expires_at.strftime('%d %b %Y, %I:%M %p') }} UTC</p>{% endif %}<time datetime="{{ (alert.published_at or alert.created_at).isoformat() }}">{{ 'Published' if alert.status == 'published' else 'Last updated' }} {{ (alert.published_at or alert.created_at).strftime('%d %b %Y, %I:%M %p') }} UTC</time></div>
+              {% if role == 'admin' %}<details class="alert-edit"><summary>Edit alert</summary><form method="post" action="{{ url_for('edit_alert', alert_id=alert.id) }}"><input name="title" value="{{ alert.title }}" maxlength="160" required><select name="category">{% for v in ['cyclone','flood','fire','landslide','earthquake','other'] %}<option value="{{ v }}" {{ 'selected' if alert.category == v }}>{{ v|title }}</option>{% endfor %}</select><select name="severity">{% for v in ['critical','high','moderate','information'] %}<option value="{{ v }}" {{ 'selected' if alert.severity == v }}>{{ v|title }}</option>{% endfor %}</select><fieldset class="district-checkboxes"><legend>Districts</legend>{% for d in districts %}<label><input type="checkbox" name="district_ids" value="{{ d.id }}" {{ 'checked' if d.id in alert.districts|map(attribute='area_id')|list }}>{{ d.area_name }}</label>{% endfor %}</fieldset><input name="source" value="{{ alert.source or '' }}" maxlength="500" placeholder="Information source" required><input name="expires_at" type="datetime-local" value="{{ alert.expires_at|bd_datetime_input }}" required><textarea name="details" required>{{ alert.details }}</textarea><button type="submit">Save and publish changes</button></form></details>{% endif %}
+              {% if role == 'admin' and alert.status == 'verified' %}{% if alert.source and alert.expires_at %}<form method="post" action="{{ url_for('publish_alert', alert_id=alert.id) }}"><button class="resolve-button" type="submit">Publish</button></form>{% else %}<p class="alert-publish-hint">Add source and expiry in <strong>Edit alert</strong>, then save to publish.</p>{% endif %}{% endif %}
+              {% if role == 'admin' and alert.status == 'published' %}<form method="post" action="{{ url_for('resolve_alert', alert_id=alert.id) }}"><button class="resolve-button" type="submit">Cancel alert</button></form>{% endif %}
             </article>
           {% endfor %}
         </div>
-      {% else %}<div class="empty-alerts"><span class="empty-alert-icon" aria-hidden="true">!</span><h3>{{ 'No alerts match these filters' if search or selected_severity or selected_category else 'No active alerts' }}</h3><p>{{ 'Try changing your search or filter selection.' if search or selected_severity or selected_category else 'There are no current disaster alerts for the community.' }}</p></div>{% endif %}
+      {% else %}<div class="empty-alerts"><span class="empty-alert-icon" aria-hidden="true">!</span><h3>{{ 'No alerts match these filters' if search or selected_district or selected_severity or selected_category else 'No alerts available' }}</h3><p>{{ 'Try changing your search or filter selection.' if search or selected_district or selected_severity or selected_category else 'There are no published alerts for the community.' }}</p></div>{% endif %}
     </section>
   </main>
+  <script src="{{ url_for('static', filename='weather-cards.js', v=1) }}" defer></script>
   <script src="{{ url_for('static', filename='theme.js') }}" data-authenticated="{{ 'true' if session.get('user_id') or session.get('volunteer_id') else 'false' }}" data-logout-url="{{ url_for('logout') }}" data-account-role="{{ session.get('user_role') or ('Volunteer' if session.get('volunteer_id') else 'Citizen') }}"></script>
 </body>
 </html>

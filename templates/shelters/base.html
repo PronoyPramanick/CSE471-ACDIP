@@ -9,12 +9,13 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='shelters.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='theme.css') }}">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='brand_ui.css', v=3) }}">
 </head>
 <body class="dashboard-page">
   <main class="dashboard-shell">
     <header class="dashboard-header">
       <a class="brand dashboard-brand" href="{{ url_for('shelters.shelter_list') }}">
-        <span class="brand-mark" aria-hidden="true">S</span>
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 64 72" fill="none"><path d="M32 3 58 13v22c0 16-10 27-26 34C16 62 6 51 6 35V13L32 3Z"/><path d="M17 35h30M22 31l10-11 10 11M25 48c5-5 9 5 14 0s8 1 10 1"/><path d="M32 24v9"/></svg></span>
         <span><strong>SURAKSHA</strong><small>Shelters &amp; Evacuation</small></span>
       </a>
       <div class="dashboard-account">

@@ -61,3 +61,16 @@
 @media(prefers-reduced-motion:reduce){.theme-toggle{transition:none}}
 @media(max-width:700px){.global-account-bar{top:8px;right:10px;gap:8px;padding:5px 6px 5px 10px}.global-account-bar strong{font-size:11px}.global-logout-button{padding:7px 10px;font-size:10px}}
 @media(max-width:420px){.global-account-bar{right:8px}.theme-toggle{right:10px;bottom:12px}}
+:root[data-theme="dark"] .person-directory-hero>div:first-child>p:last-child{color:#c4d2dc!important}
+:root[data-theme="dark"] .directory-tab span{color:#d5e0e7!important}
+:root[data-theme="dark"] .directory-tab input:checked+span{background:#344955!important;border-color:#506571!important;color:#fff!important}
+:root[data-theme="dark"] .directory-tab b{background:#435965!important;color:#fff!important}
+:root[data-theme="dark"] .public-report-title .searching-status{background:#54232b!important;color:#ffb7bf!important}
+:root[data-theme="dark"] .public-report-title .found-status{background:#194533!important;color:#b6f0d1!important}
+:root[data-theme="dark"] .public-report-title .care-status{background:#344550!important;color:#d7e2e9!important}
+:root[data-theme="dark"] .public-report-title .active-status{background:#4b3a1d!important;color:#ffdda0!important}
+:root[data-theme="dark"] .public-report-mark.missing{background:#54232b!important;color:#ffb7bf!important}
+:root[data-theme="dark"] .public-report-mark.found{background:#194533!important;color:#b6f0d1!important}
+:root[data-theme="dark"] .public-detail-badges .searching-status{background:#54232b!important;color:#ffb7bf!important}
+:root[data-theme="dark"] .public-detail-badges .found-status{background:#194533!important;color:#b6f0d1!important}
+:root[data-theme="dark"] .public-detail-badges .care-status{background:#344550!important;color:#d7e2e9!important}

@@ -52,6 +52,7 @@ class Report(db.Model):
     description = Col(db.Text, nullable=False)
     incident_at, submitted_at = Col(Time, nullable=False), Col(Time, default=now)
     reporter_name, reporter_phone, reporter_email = Col(Str(150)), Col(Str(30)), Col(Str(255))
+    reporter_user_id = fk("users.id")
     severity = Col(Str(20))
     report_status = Col(Str(20), default="PENDING", nullable=False)
     verification_notes = Col(db.Text)
@@ -170,6 +171,8 @@ def submit():
                 reference_code=f"DMG-{secrets.token_hex(5).upper()}", damage_type=f["damage_type"],
                 area_id=area_id, location_text=f["location_text"], description=f["description"],
                 incident_at=when.astimezone(timezone.utc),
+                reporter_user_id=(session.get("user_id")
+                                  if session.get("user_role") == "citizen" else None),
                 **{k: f.get(k) or None for k in ("reporter_name", "reporter_phone", "reporter_email")})
             for name, data in images:
                 ext, mime = image_kind(data)
@@ -182,6 +185,79 @@ def submit():
             db.session.commit()
             return redirect(url_for("damage.reports", ref=report.reference_code, new=1))
     return render_template("damage/report.html", areas=areas, types=TYPES, errors=errors,
+                           max_time=datetime.now(BD).strftime("%Y-%m-%dT%H:%M"))
+
+
+def citizen_only():
+    if not session.get("user_id") or session.get("user_role") != "citizen":
+        abort(403)
+
+
+@bp.route("/damage/my-pending")
+def my_pending():
+    citizen_only()
+    reports = Report.query.filter_by(
+        reporter_user_id=session["user_id"], report_status="PENDING"
+    ).order_by(Report.submitted_at.desc()).all()
+    areas = {area.id: area.area_name for area in Area.query}
+    return render_template("damage/my_pending.html", reports=reports, areas=areas)
+
+
+@bp.route("/damage/my-pending/<uuid:report_id>/edit", methods=["GET", "POST"])
+def edit_my_pending(report_id):
+    citizen_only()
+    report = Report.query.filter_by(
+        id=report_id, reporter_user_id=session["user_id"], report_status="PENDING"
+    ).first_or_404()
+    areas = Area.query.filter_by(is_active=True).order_by(Area.area_name).all()
+    errors = []
+    if request.method == "POST":
+        f = {key: value.strip() for key, value in request.form.items()}
+        if f.get("damage_type") not in TYPES:
+            errors.append("Choose the type of damage.")
+        if not 5 <= len(f.get("location_text", "")) <= 500:
+            errors.append("Enter a location or landmark (5 to 500 characters).")
+        if not 10 <= len(f.get("description", "")) <= 3000:
+            errors.append("Describe the damage (10 to 3000 characters).")
+        for key, limit in (("reporter_name", 150), ("reporter_phone", 30), ("reporter_email", 255)):
+            if len(f.get(key, "")) > limit:
+                errors.append("A contact detail is too long.")
+        try:
+            when = datetime.fromisoformat(f.get("incident_at", "")).replace(tzinfo=BD)
+            if when > now():
+                errors.append("The date and time cannot be in the future.")
+        except ValueError:
+            errors.append("Enter the date and time of the damage.")
+        try:
+            area_id = uuid.UUID(f["area_id"]) if f.get("area_id") else None
+            if area_id not in {area.id for area in areas}:
+                raise ValueError
+        except ValueError:
+            errors.append("Choose a district from the list.")
+        if not errors:
+            report.damage_type = f["damage_type"]
+            report.area_id = area_id
+            report.location_text = f["location_text"]
+            report.description = f["description"]
+            report.incident_at = when.astimezone(timezone.utc)
+            report.reporter_name = f.get("reporter_name") or None
+            report.reporter_phone = f.get("reporter_phone") or None
+            report.reporter_email = f.get("reporter_email") or None
+            db.session.commit()
+            flash("Your pending report was updated.")
+            return redirect(url_for("damage.my_pending"))
+    form_values = request.form if request.method == "POST" else {
+        "damage_type": report.damage_type,
+        "incident_at": report.incident_at.astimezone(BD).strftime("%Y-%m-%dT%H:%M"),
+        "area_id": str(report.area_id),
+        "location_text": report.location_text,
+        "description": report.description,
+        "reporter_name": report.reporter_name or "",
+        "reporter_phone": report.reporter_phone or "",
+        "reporter_email": report.reporter_email or "",
+    }
+    return render_template("damage/edit.html", report=report, areas=areas, types=TYPES,
+                           errors=errors, form_values=form_values,
                            max_time=datetime.now(BD).strftime("%Y-%m-%dT%H:%M"))
 
 

@@ -1,5 +1,6 @@
 {% extends "damage/base.html" %}{% block title %}Report damage{% endblock %}{% block body %}
 <h1 class="h3">Report disaster damage</h1><p>No account needed. Your report stays unverified until staff review it. This form does not request rescue.</p>
+{% if session.get('user_role') == 'citizen' and session.get('user_id') %}<p><a class="btn btn-outline-primary mb-3" href="{{ url_for('damage.my_pending') }}">My pending reports</a></p>{% endif %}
 {% if errors %}<div class="alert alert-danger" role="alert">{% for e in errors %}<div>{{ e }}</div>{% endfor %}</div>{% endif %}
 <form method="post" enctype="multipart/form-data" class="panel row g-3">{% set f = request.form %}<input type="hidden" name="csrf" value="{{ csrf_token() }}">
 <label class="col-md-6">Damage type<select class="form-select" name="damage_type" required><option value="">Choose one</option>{% for t in types %}<option value="{{ t }}" {{ 'selected' if f.damage_type==t }}>{{ t.replace('_',' ').title() }}</option>{% endfor %}</select></label>
