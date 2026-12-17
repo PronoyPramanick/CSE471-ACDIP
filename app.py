@@ -18,12 +18,10 @@ from missing_found import bp as person_reports_bp
 from volunteer import bp as volunteer_bp
 from extensions import db
 from disaster_intel import historical_dashboard_data, recent_disaster_news
-from error_handle import register_error_handlers
 
 load_dotenv()
 
 app = Flask(__name__)
-register_error_handlers(app)
 app.secret_key = os.getenv("SECRET_KEY", "suraksha-local-development-key")
 
 database_url = os.getenv("DATABASE_URL")
