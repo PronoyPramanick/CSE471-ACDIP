@@ -1,0 +1,40 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Manage Rescue Requests</title>
+</head>
+<body>
+    <h2>Manage Rescue Requests</h2>
+
+    {% for rescue in requests_list %}
+    <div style="border:1px solid #ccc; padding:15px; margin:15px 0;">
+        <h3>{{ rescue.reference_code }}</h3>
+
+        <p><strong>Location:</strong> {{ rescue.location_text }}</p>
+        <p><strong>Emergency:</strong> {{ rescue.emergency_description }}</p>
+        <p><strong>Current status:</strong> {{ rescue.request_status }}</p>
+
+        <form method="POST" action="{{ url_for('admin_rescue_requests') }}">
+            <input type="hidden" name="reference_code"
+                   value="{{ rescue.reference_code }}">
+
+            <label>Update status:</label>
+
+            <select name="request_status" required>
+                <option value="PENDING">Pending</option>
+                <option value="IN_PROGRESS">In Progress</option>
+                <option value="FAILED">Failed</option>
+                <option value="RESOLVED">Resolved</option>
+            </select>
+
+            <button type="submit">Update Status</button>
+        </form>
+    </div>
+    {% else %}
+    <p>No rescue requests found.</p>
+    {% endfor %}
+</body>
+</html>
