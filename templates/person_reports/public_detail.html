@@ -1,0 +1,76 @@
+{% from "_brandbar.html" import brandbar %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Person report details | SURAKSHA</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='login.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='person_reports.css', v=6) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='theme.css', v=2) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='brand_ui.css', v=3) }}">
+</head>
+<body class="dashboard-page">
+  {{ brandbar(url_for('dashboard'), 'Public report information', url_for('dashboard')) }}
+
+  <main class="dashboard-shell person-shell public-detail-shell">
+    <a class="public-detail-back" href="{{ url_for('person_reports.index') }}">← Back to Missing &amp; Found</a>
+    <section class="public-detail-card">
+      <p class="person-kicker"><span></span> PUBLIC REPORT DETAILS</p>
+      <h1>{{ report.person_name or ('Missing person' if report.report_type == 'MISSING' else 'Found person') }}</h1>
+      <div class="public-detail-badges">
+        <span class="{{ 'found-status' if report.report_status == 'FOUND' or report.public_case_status == 'FOUND_SAFE' else 'searching-status' if report.public_case_status == 'SEARCHING' else 'care-status' }}">{{ public_case_status_label(report) }}</span>
+        <span>{{ 'Report received' if report.report_status == 'PENDING' else 'Found &amp; Safe' }}</span>
+      </div>
+      {% if report.report_type == 'MISSING' and can_update_case_status() %}
+        <form class="case-status-update" method="post" action="{{ url_for('person_reports.update_case_status', report_id=report.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ person_report_csrf_token() }}">
+          <strong>Update case status</strong>
+          <button type="submit" name="case_status" value="SEARCHING" class="still-missing-button {{ 'selected' if report.public_case_status == 'SEARCHING' else '' }}"><span aria-hidden="true">!</span> Searching / Pending</button>
+          <button type="submit" name="case_status" value="FOUND_SAFE" class="mark-found-button {{ 'selected' if report.public_case_status == 'FOUND_SAFE' or report.report_status == 'FOUND' else '' }}"><span aria-hidden="true">&#10003;</span> Found &amp; Safe</button>
+        </form>
+      {% endif %}
+      {% if report.report_type == 'MISSING' and not can_update_case_status() %}
+        <p class="case-status-permission-hint">Status updates are available after an administrator or approved volunteer signs in.</p>
+      {% endif %}
+      {% if owns_report(report) %}
+        <a class="edit-report-action" href="{{ url_for('person_reports.edit_public_report', report_id=report.id) }}">Edit report details</a>
+      {% endif %}
+      {% if session.get('user_role') == 'admin' %}
+        <form class="delete-found-report" method="post" action="{{ url_for('person_reports.delete_person_report', report_id=report.id) }}" onsubmit="return confirm('Delete this report and its related updates?')">
+          <input type="hidden" name="csrf_token" value="{{ person_report_csrf_token() }}">
+          <button type="submit">Delete report</button>
+        </form>
+      {% endif %}
+      {% if report.public_photo_consent and report.photos %}
+        <img class="public-detail-photo" src="{{ url_for('person_reports.public_photo', photo_id=report.photos[0].id) }}" alt="Consented photo for this report">
+      {% endif %}
+      <dl class="public-detail-facts">
+        <div><dt>Age</dt><dd>{{ report.approximate_age if report.approximate_age is not none else 'Not provided' }}</dd></div>
+        <div><dt>District</dt><dd>{{ report.area.area_name if report.area else 'Not provided' }}</dd></div>
+        <div><dt>{{ 'Last seen' if report.report_type == 'MISSING' else 'Found at' }}</dt><dd>{{ report.last_seen_or_found_location }}</dd></div>
+        <div><dt>Date and time</dt><dd>{{ report.incident_at.strftime('%d %b %Y, %I:%M %p') if report.incident_at else 'Not provided' }}</dd></div>
+        <div class="public-detail-description"><dt>Physical description</dt><dd>{{ report.physical_description or 'No description provided.' }}</dd></div>
+        {% if report.public_contact_consent and report.report_status == 'FOUND' %}<div><dt>Public contact (reporter consented)</dt><dd>{{ report.safe_contact_method }}</dd></div>{% endif %}
+      </dl>
+      <section class="public-updates" aria-labelledby="public-updates-title">
+        <h2 id="public-updates-title">Case updates</h2>
+        {% if can_update_case_status() %}
+          <form method="post" action="{{ url_for('person_reports.add_public_update', report_id=report.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ person_report_csrf_token() }}">
+            <label for="case-comment">Post a public update</label>
+            <textarea id="case-comment" name="comment" maxlength="500" rows="3" required placeholder="Share a useful update. Do not include private phone numbers or contact details."></textarea>
+            <button type="submit">Post update</button>
+          </form>
+        {% endif %}
+        {% for update in report.public_updates %}
+          <article class="public-update"><span>{{ 'Administrator' if update.author_role == 'ADMIN' else 'Volunteer' }} · {{ update.created_at.strftime('%d %b %Y, %I:%M %p') }}</span><p>{{ update.comment_text }}</p></article>
+        {% else %}
+          <p class="public-updates-empty">No public updates yet.</p>
+        {% endfor %}
+      </section>
+      <p class="public-detail-privacy">A photo appears only when the reporter consents. Reporter contact appears only when the reporter consents and the case is marked Found &amp; Safe.</p>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,33 @@
+{% extends "damage/base.html" %}
+{% block title %}Update pending damage report{% endblock %}
+{% block body %}
+<h1 class="h3">Update pending report</h1>
+<p>Ref: {{ report.reference_code }}. Editing is available only while the report is pending review.</p>
+{% if errors %}<div class="alert alert-danger" role="alert">{% for error in errors %}<div>{{ error }}</div>{% endfor %}</div>{% endif %}
+<form method="post" class="panel row g-3">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <label class="col-md-6">Damage type
+    <select class="form-select" name="damage_type" required>
+      {% for type in types %}<option value="{{ type }}" {{ 'selected' if form_values.get('damage_type') == type }}>{{ type.replace('_', ' ').title() }}</option>{% endfor %}
+    </select>
+  </label>
+  <label class="col-md-6">Date and time (Bangladesh)
+    <input class="form-control" type="datetime-local" name="incident_at" max="{{ max_time }}" value="{{ form_values.get('incident_at', '') }}" required>
+  </label>
+  <label class="col-md-6">District
+    <select class="form-select" name="area_id" required>
+      {% for area in areas %}<option value="{{ area.id }}" {{ 'selected' if form_values.get('area_id') == area.id|string }}>{{ area.area_name }}</option>{% endfor %}
+    </select>
+  </label>
+  <label class="col-md-6">Location or landmark
+    <input class="form-control" name="location_text" minlength="5" maxlength="500" value="{{ form_values.get('location_text', '') }}" required>
+  </label>
+  <label class="col-12">What was damaged?
+    <textarea class="form-control" name="description" rows="4" minlength="10" maxlength="3000" required>{{ form_values.get('description', '') }}</textarea>
+  </label>
+  <label class="col-md-4">Your name (optional)<input class="form-control" name="reporter_name" maxlength="150" value="{{ form_values.get('reporter_name', '') }}"></label>
+  <label class="col-md-4">Phone (optional)<input class="form-control" type="tel" name="reporter_phone" maxlength="30" value="{{ form_values.get('reporter_phone', '') }}"></label>
+  <label class="col-md-4">Email (optional)<input class="form-control" type="email" name="reporter_email" maxlength="255" value="{{ form_values.get('reporter_email', '') }}"></label>
+  <div class="col-12"><button class="btn btn-primary">Save changes</button> <a class="btn btn-outline-secondary" href="{{ url_for('damage.my_pending') }}">Cancel</a></div>
+</form>
+{% endblock %}

@@ -1,3 +1,4 @@
+{% from "_brandbar.html" import brandbar %}
 
 <!doctype html>
 <html lang="en">
@@ -75,8 +76,11 @@
       .input-row { flex-direction: column; }
     }
   </style>
+  <link rel="stylesheet" href="{{ url_for('static', filename='brand_ui.css', v=3) }}">
 </head>
 <body>
+  {{ brandbar(url_for('dashboard'), 'Disaster preparedness and safety', url_for('dashboard')) }}
+
   <main class="container">
     <a class="back" href="{{ url_for('dashboard') }}">← Back to Dashboard</a>
 

@@ -131,7 +131,30 @@ def apply():
                                profile_photo=photo_name)
             db.session.add(item)
             db.session.commit()
+            subject = "SURAKSHA volunteer application received"
+            body = (
+                f"Dear {item.full_name},\n\n"
+                "We received your volunteer application. It is now pending review.\n\n"
+                f"Your application reference ID is: {item.reference_code}\n\n"
+                "We will email you again after the review."
+            )
+            status, message_id, detail = gmail_send(item.email, subject, body)
+            db.session.add(Notification(
+                volunteer_application_id=item.id,
+                recipient_name=item.full_name,
+                recipient_email=item.email,
+                channel="EMAIL",
+                notification_type="VOLUNTEER_APPLICATION_RECEIVED",
+                subject=subject,
+                message_body=body,
+                delivery_status=status,
+                provider_message_id=message_id,
+                sent_at=now() if status == "SENT" else None,
+            ))
+            db.session.commit()
             flash(f"Application sent. Status: Pending. Reference: {item.reference_code}")
+            if status != "SENT":
+                flash(f"Confirmation email was not sent ({detail}). Keep your reference ID.")
             return redirect(url_for("volunteer.apply"))
     return render_template("volunteer/apply.html", areas=areas, error=error)
 
@@ -187,10 +210,21 @@ def private_file(app_id, kind):
 @bp.route("/staff/volunteers")
 @staff_only
 def staff_list():
-    status = request.args.get("status", "PENDING")
-    items = Application.query.filter_by(application_status=status).order_by(Application.submitted_at.desc())
+    status = request.args.get("status", "ALL").upper()
+    if status not in {"ALL", "PENDING", "APPROVED", "REJECTED"}:
+        status = "ALL"
+    query = Application.query
+    if status != "ALL":
+        query = query.filter_by(application_status=status)
+    items = query.order_by(Application.submitted_at.desc()).all()
+    counts = {key: 0 for key in ("PENDING", "APPROVED", "REJECTED")}
+    for application_status, count in db.session.query(
+            Application.application_status, db.func.count(Application.id)
+    ).group_by(Application.application_status):
+        counts[application_status] = count
+    counts["ALL"] = sum(counts.values())
     return render_template("volunteer/staff.html", items=items, status=status,
-                           areas={a.id: a.area_name for a in Area.query})
+                           counts=counts, areas={a.id: a.area_name for a in Area.query})
 
 
 @bp.route("/staff/volunteers/<uuid:app_id>", methods=["POST"])

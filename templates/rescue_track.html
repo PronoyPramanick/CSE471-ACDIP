@@ -1,3 +1,4 @@
+{% from "_brandbar.html" import brandbar %}
 ```html
 <!DOCTYPE html>
 <html lang="en">
@@ -58,9 +59,12 @@
             color: #173b63;
         }
     </style>
+  <link rel="stylesheet" href="{{ url_for('static', filename='brand_ui.css', v=3) }}">
 </head>
 
 <body>
+  {{ brandbar(url_for('dashboard'), 'Disaster Management System', url_for('dashboard')) }}
+
 <div class="container">
     <h1>Track Your Rescue Request</h1>
     <p>Enter the reference code you received after submitting your rescue request.</p>

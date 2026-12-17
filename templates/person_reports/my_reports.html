@@ -1,0 +1,42 @@
+{% from "_brandbar.html" import brandbar %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My person reports | SURAKSHA</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='login.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='person_reports.css', v=6) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='theme.css', v=2) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='brand_ui.css', v=3) }}">
+</head>
+<body class="dashboard-page">
+  {{ brandbar(url_for('dashboard'), 'Citizen account', url_for('dashboard')) }}
+
+  <main class="dashboard-shell person-shell person-directory-shell">
+    <section class="person-hero person-directory-hero">
+      <div><p class="person-kicker"><span></span> CITIZEN ACCOUNT</p><h1>My person reports</h1><p>View and edit reports submitted while signed in to this citizen account.</p></div>
+      <div class="person-actions"><a class="person-button dashboard-return-button" href="{{ url_for('dashboard') }}">Dashboard</a><a class="person-button dashboard-return-button" href="{{ url_for('person_reports.index') }}">Missing &amp; Found</a></div>
+    </section>
+    {% if reports %}
+      <section class="public-reports directory-results" aria-labelledby="my-reports-title">
+        <div class="public-reports-heading"><h2 id="my-reports-title">Your submissions</h2><span>{{ reports|length }} shown</span></div>
+        <div class="public-report-list">
+          {% for report in reports %}
+            <article class="public-report-row">
+              <span class="public-report-mark {{ 'found' if report.report_status == 'FOUND' or report.public_case_status == 'FOUND_SAFE' else 'missing' }}" aria-hidden="true">{{ '&#10003;'|safe if report.report_status == 'FOUND' or report.public_case_status == 'FOUND_SAFE' else '!' }}</span>
+              <div class="public-report-details">
+                <div class="public-report-title"><strong>{{ report.person_name or ('Missing person' if report.report_type == 'MISSING' else 'Found person') }}</strong><span class="report-type-pill {{ 'found-status' if report.report_status == 'FOUND' or report.public_case_status == 'FOUND_SAFE' else 'searching-status' if report.public_case_status == 'SEARCHING' else 'care-status' }}">{{ public_case_status_label(report) }}</span><span class="active-status">{{ report.report_status|title }}</span></div>
+                <p>Reference {{ report.reference_code }} · {{ report.area.area_name if report.area else 'Bangladesh' }} · {{ report.last_seen_or_found_location }}</p>
+                <small>Submitted {{ report.submitted_at.strftime('%d %b %Y') }}</small>
+                <div class="person-actions"><a class="person-button found-button" href="{{ url_for('person_reports.edit_public_report', report_id=report.id) }}">Edit report</a>{% if report.report_status in ('PENDING', 'FOUND') %}<a class="person-button dashboard-return-button" href="{{ url_for('person_reports.public_report_detail', report_id=report.id) }}">View public report</a>{% endif %}</div>
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      </section>
+    {% else %}
+      <section class="public-reports"><p class="public-reports-empty">You have not submitted any reports while signed in to this account.</p><a class="person-button missing-button" href="{{ url_for('person_reports.submit', report_type='missing') }}">Report a missing person</a></section>
+    {% endif %}
+  </main>
+</body>
+</html>
