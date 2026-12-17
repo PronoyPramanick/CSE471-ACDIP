@@ -12,14 +12,21 @@ from sqlalchemy import or_
 
 from damage import Area, current_staff, image_kind
 from extensions import db
+from volunteer import approved as approved_volunteer
 
 
 bp = Blueprint("person_reports", __name__, url_prefix="/person-reports")
 BD = timezone(timedelta(hours=6))
 REPORT_TYPES = {"MISSING", "FOUND"}
-REPORT_STATUSES = ("PENDING", "VERIFIED", "FOUND", "REJECTED", "CLOSED")
-MATCH_STATUSES = ("PENDING", "REVIEWED", "IDENTITY_VERIFIED", "REUNITED", "DISMISSED")
-PUBLIC_REPORT_STATUSES = ("PENDING", "VERIFIED", "FOUND")
+REPORT_STATUSES = ("PENDING", "FOUND", "REJECTED", "CLOSED")
+MATCH_STATUSES = ("PENDING", "REVIEWED", "IDENTITY_CHECKED", "REUNITED", "DISMISSED")
+PUBLIC_REPORT_STATUSES = ("PENDING", "FOUND")
+PUBLIC_CASE_STATUSES = ("SEARCHING", "IN_CARE", "FOUND_SAFE")
+CASE_STATUS_LABELS = {
+    "SEARCHING": "Searching",
+    "IN_CARE": "In Shelter / Care",
+    "FOUND_SAFE": "Found & Safe",
+}
 MAX_PHOTO_BYTES = 5 * 1024 * 1024
 
 
@@ -27,6 +34,7 @@ class PersonReport(db.Model):
     __tablename__ = "person_reports"
 
     id = db.Column(db.Uuid, primary_key=True, default=uuid.uuid4)
+    reporter_user_id = db.Column(db.Integer, db.ForeignKey("users.id"))
     reference_code = db.Column(db.String(30), unique=True, nullable=False)
     report_type = db.Column(db.String(10), nullable=False)
     person_name = db.Column(db.String(150))
@@ -40,6 +48,9 @@ class PersonReport(db.Model):
     reporter_name = db.Column(db.String(150))
     safe_contact_method = db.Column(db.Text, nullable=False)
     report_status = db.Column(db.String(20), nullable=False, default="PENDING")
+    public_case_status = db.Column(db.String(20), nullable=False, default="SEARCHING")
+    public_photo_consent = db.Column(db.Boolean, nullable=False, default=False)
+    public_contact_consent = db.Column(db.Boolean, nullable=False, default=False)
     verification_notes = db.Column(db.Text)
     reviewed_by = db.Column(db.Uuid, db.ForeignKey("staff_users.id"))
     reviewed_at = db.Column(db.DateTime(timezone=True))
@@ -50,6 +61,21 @@ class PersonReport(db.Model):
 
     area = db.relationship(Area, foreign_keys=[area_id])
     photos = db.relationship("PersonReportPhoto", cascade="all, delete-orphan", lazy="select")
+    public_updates = db.relationship(
+        "PersonReportUpdate", cascade="all, delete-orphan",
+        order_by="PersonReportUpdate.created_at.desc()", lazy="select",
+    )
+
+
+class PersonReportUpdate(db.Model):
+    __tablename__ = "person_report_updates"
+
+    id = db.Column(db.Uuid, primary_key=True, default=uuid.uuid4)
+    person_report_id = db.Column(db.Uuid, db.ForeignKey("person_reports.id"), nullable=False)
+    author_role = db.Column(db.String(10), nullable=False)
+    comment_text = db.Column(db.String(500), nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False,
+                            default=lambda: datetime.now(timezone.utc))
 
 
 class PersonReportPhoto(db.Model):
@@ -91,6 +117,42 @@ def _csrf_token():
 bp.add_app_template_global(_csrf_token, "person_report_csrf_token")
 
 
+def public_case_status_label(report):
+    if report.report_status == "FOUND":
+        return "Found & Safe"
+    return CASE_STATUS_LABELS.get(
+        report.public_case_status,
+        "Searching" if report.report_type == "MISSING" else "In Shelter / Care",
+    )
+
+
+bp.add_app_template_global(public_case_status_label, "public_case_status_label")
+
+
+def can_update_case_status():
+    if current_staff():
+        return True
+    volunteer_id = session.get("volunteer_id")
+    if not volunteer_id:
+        return False
+    try:
+        return approved_volunteer(account_id=uuid.UUID(volunteer_id)) is not None
+    except (ValueError, TypeError):
+        return False
+
+
+bp.add_app_template_global(can_update_case_status, "can_update_case_status")
+
+
+def owns_report(report):
+    return (session.get("user_role") == "citizen"
+            and session.get("user_id") is not None
+            and report.reporter_user_id == session.get("user_id"))
+
+
+bp.add_app_template_global(owns_report, "owns_report")
+
+
 @bp.before_request
 def check_csrf():
     if request.method == "POST":
@@ -125,6 +187,231 @@ def index():
         reports=_public_reports(), report_type="ALL", district_id=""))
 
 
+@bp.route("/<uuid:report_id>")
+def public_report_detail(report_id):
+    report = PersonReport.query.filter(
+        PersonReport.id == report_id,
+        PersonReport.report_status.in_(PUBLIC_REPORT_STATUSES),
+    ).first_or_404()
+    return render_template("person_reports/public_detail.html", report=report)
+
+
+@bp.route("/public-photo/<uuid:photo_id>")
+def public_photo(photo_id):
+    photo = db.get_or_404(PersonReportPhoto, photo_id)
+    report = db.session.get(PersonReport, photo.person_report_id)
+    if (not report or not report.public_photo_consent
+            or report.report_status not in PUBLIC_REPORT_STATUSES):
+        abort(404)
+    return send_from_directory(_photo_dir(), photo.storage_key,
+                               mimetype=photo.mime_type, max_age=60)
+
+
+@bp.route("/<uuid:report_id>/case-status", methods=["POST"])
+def update_case_status(report_id):
+    if not can_update_case_status():
+        abort(403, "Only an administrator or an approved volunteer can update a case status.")
+
+    report = db.get_or_404(PersonReport, report_id)
+    if report.report_status not in PUBLIC_REPORT_STATUSES:
+        abort(404)
+    if report.report_type != "MISSING":
+        abort(400, "Only missing-person reports can use these status actions.")
+
+    status = request.form.get("case_status", "").strip().upper()
+    if status not in {"SEARCHING", "FOUND_SAFE"}:
+        abort(400, "Choose Searching or Found & Safe.")
+
+    report.public_case_status = status
+    report.report_status = {
+        "SEARCHING": "PENDING",
+        "FOUND_SAFE": "FOUND",
+    }[status]
+    db.session.commit()
+    flash("Case status updated.", "success")
+    return redirect(url_for("person_reports.public_report_detail", report_id=report.id))
+
+
+@bp.route("/<uuid:report_id>/updates", methods=["POST"])
+def add_public_update(report_id):
+    if not can_update_case_status():
+        abort(403, "Only an administrator or an approved volunteer can post case updates.")
+    report = db.get_or_404(PersonReport, report_id)
+    if report.report_status not in PUBLIC_REPORT_STATUSES:
+        abort(404)
+    comment = request.form.get("comment", "").strip()
+    if not comment or len(comment) > 500:
+        flash("Write a case update of 1 to 500 characters.", "error")
+        return redirect(url_for("person_reports.public_report_detail", report_id=report.id))
+
+    role = "ADMIN" if session.get("user_role") == "admin" else "VOLUNTEER"
+    db.session.add(PersonReportUpdate(
+        person_report_id=report.id,
+        author_role=role,
+        comment_text=comment,
+    ))
+    db.session.commit()
+    flash("Public case update posted.", "success")
+    return redirect(url_for("person_reports.public_report_detail", report_id=report.id))
+
+
+@bp.route("/<uuid:report_id>/edit", methods=["GET", "POST"])
+def edit_public_report(report_id):
+    if session.get("user_role") != "citizen" or not session.get("user_id"):
+        abort(403, "Sign in to the citizen account that submitted this report to edit it.")
+    report = db.get_or_404(PersonReport, report_id)
+    if not owns_report(report):
+        abort(404)
+
+    areas = Area.query.filter(or_(Area.is_active.is_(True), Area.is_active.is_(None))) \
+        .order_by(Area.area_name).all()
+    errors = []
+    form = request.form if request.method == "POST" else {}
+    if request.method == "POST":
+        name = request.form.get("person_name", "").strip()
+        age_text = request.form.get("approximate_age", "").strip()
+        description = request.form.get("physical_description", "").strip()
+        location = request.form.get("last_seen_or_found_location", "").strip()
+        contact = request.form.get("safe_contact_method", "").strip()
+        area_text = request.form.get("area_id", "").strip()
+        photo_consent = request.form.get("public_photo_consent") == "yes"
+        photo = request.files.get("photo")
+        photo_data = photo.read() if photo and photo.filename else None
+        photo_info = image_kind(photo_data) if photo_data else None
+        if photo_data and (len(photo_data) > MAX_PHOTO_BYTES or not photo_info):
+            errors.append("Photo must be a JPG, PNG or WEBP image under 5 MB.")
+
+        age = None
+        if age_text:
+            try:
+                age = int(age_text)
+                if not 0 <= age <= 130:
+                    raise ValueError
+            except ValueError:
+                errors.append("Age must be between 0 and 130.")
+        elif report.report_type == "MISSING":
+            errors.append("Enter an approximate age for a missing-person report.")
+        if report.report_type == "MISSING" and not name:
+            errors.append("Enter the missing person's name.")
+        if len(name) > 150:
+            errors.append("Name must be 150 characters or fewer.")
+        if not 10 <= len(description) <= 3000:
+            errors.append("Description must be 10 to 3,000 characters.")
+        if not 5 <= len(location) <= 500:
+            errors.append("Location must be 5 to 500 characters.")
+        if not 5 <= len(contact) <= 500:
+            errors.append("Safe contact method must be 5 to 500 characters.")
+
+        area = None
+        if area_text:
+            try:
+                area = db.session.get(Area, uuid.UUID(area_text))
+                if not area:
+                    raise ValueError
+            except (ValueError, TypeError):
+                errors.append("Choose a valid district or leave it blank.")
+
+        try:
+            incident_at = datetime.fromisoformat(request.form.get("incident_at", ""))
+            if incident_at.tzinfo is None:
+                incident_at = incident_at.replace(tzinfo=BD)
+            if incident_at > datetime.now(timezone.utc):
+                errors.append("The date and time cannot be in the future.")
+            incident_at = incident_at.astimezone(timezone.utc)
+        except ValueError:
+            incident_at = None
+            errors.append("Enter the approximate date and time.")
+
+        if not errors:
+            old_photo_paths = []
+            new_photo_path = None
+            if photo_data and photo_info:
+                old_photo_paths = [os.path.join(_photo_dir(), item.storage_key)
+                                   for item in report.photos]
+                report.photos.clear()
+                extension, mime_type = photo_info
+                storage_key = f"{uuid.uuid4().hex}.{extension}"
+                new_photo_path = os.path.join(_photo_dir(), storage_key)
+                with open(new_photo_path, "wb") as output:
+                    output.write(photo_data)
+                report.photos.append(PersonReportPhoto(
+                    storage_key=storage_key,
+                    original_filename=os.path.basename(photo.filename)[:255],
+                    mime_type=mime_type,
+                ))
+            report.person_name = name or None
+            report.approximate_age = age
+            report.physical_description = description
+            report.last_seen_or_found_location = location
+            report.safe_contact_method = contact
+            report.public_photo_consent = bool(photo_consent and report.photos)
+            report.area_id = area.id if area else None
+            report.incident_at = incident_at
+            report.updated_at = datetime.now(timezone.utc)
+            try:
+                db.session.commit()
+            except Exception:
+                db.session.rollback()
+                if new_photo_path:
+                    try:
+                        os.remove(new_photo_path)
+                    except OSError:
+                        pass
+                raise
+            for old_photo_path in old_photo_paths:
+                try:
+                    os.remove(old_photo_path)
+                except FileNotFoundError:
+                    pass
+                except OSError:
+                    current_app.logger.warning("Could not remove replaced person report photo file")
+            flash("Report details updated.", "success")
+            return redirect(url_for("person_reports.my_reports"))
+
+    return render_template("person_reports/edit_form.html", report=report, areas=areas,
+                           form=form, errors=errors,
+                           incident_value=(
+                               form.get("incident_at", "") if request.method == "POST"
+                               else report.incident_at.astimezone(BD).strftime("%Y-%m-%dT%H:%M")
+                               if report.incident_at else ""
+                           ))
+
+
+@bp.route("/my-reports")
+def my_reports():
+    if session.get("user_role") != "citizen" or not session.get("user_id"):
+        flash("Sign in to your citizen account to view your reports.", "error")
+        return redirect(url_for("login"))
+    reports = (PersonReport.query.filter_by(reporter_user_id=session["user_id"])
+               .order_by(PersonReport.submitted_at.desc()).all())
+    return render_template("person_reports/my_reports.html", reports=reports)
+
+
+@bp.route("/staff/<uuid:report_id>/delete", methods=["POST"])
+@staff_required
+def delete_person_report(report_id):
+    report = db.get_or_404(PersonReport, report_id)
+
+    photo_paths = [os.path.join(_photo_dir(), photo.storage_key) for photo in report.photos]
+    PersonReportMatch.query.filter(or_(
+        PersonReportMatch.missing_report_id == report.id,
+        PersonReportMatch.found_report_id == report.id,
+    )).delete(synchronize_session=False)
+    db.session.delete(report)
+    db.session.commit()
+
+    for path in photo_paths:
+        try:
+            os.remove(path)
+        except FileNotFoundError:
+            pass
+        except OSError:
+            current_app.logger.warning("Could not remove deleted person report photo file")
+
+    flash("Person report deleted.", "success")
+    return redirect(url_for("person_reports.staff_board"))
+
+
 @bp.route("/search", methods=["POST"])
 def search_report():
     """Look up a report using its private reference code; expose no report details."""
@@ -139,8 +426,6 @@ def search_report():
         message = "No report was found for that code. Check it and try again."
     elif report.report_status == "PENDING":
         message = "Report received. Staff review is pending."
-    elif report.report_status == "VERIFIED":
-        message = "Staff reviewed the report. They will contact you if follow-up is needed."
     else:
         message = "Staff review is complete. Contact the response team if you need help."
     return render_template("person_reports/index.html", **_directory_context(
@@ -262,10 +547,16 @@ def submit(report_type):
         description = request.form.get("physical_description", "").strip()
         location = request.form.get("last_seen_or_found_location", "").strip()
         contact = request.form.get("safe_contact_method", "").strip()
+        contact_consent = request.form.get("public_contact_consent") == "yes"
+        default_case_status = "SEARCHING" if report_type == "MISSING" else "IN_CARE"
+        case_status = request.form.get("public_case_status", default_case_status).strip().upper()
+        photo_consent = request.form.get("public_photo_consent") == "yes"
         reporter_name = request.form.get("reporter_name", "").strip()
         area_raw = request.form.get("area_id", "").strip()
         if request.form.get("good_faith") != "yes":
             errors.append("Confirm the private-reporting notice before submitting.")
+        if case_status not in PUBLIC_CASE_STATUSES:
+            errors.append("Choose a valid case status.")
 
         if report_type == "MISSING" and not name:
             errors.append("Enter the missing person's name.")
@@ -317,11 +608,16 @@ def submit(report_type):
         if not errors:
             report = PersonReport(
                 reference_code=_report_reference(), report_type=report_type,
+                reporter_user_id=(session.get("user_id")
+                                  if session.get("user_role") == "citizen" else None),
                 person_name=name or None, approximate_age=age,
                 physical_description=description,
                 last_seen_or_found_location=location, area_id=area.id if area else None,
                 incident_at=incident_at, reporter_name=reporter_name or None,
                 safe_contact_method=contact, report_status="PENDING",
+                public_case_status=case_status,
+                public_photo_consent=bool(photo_data and photo_consent),
+                public_contact_consent=contact_consent,
             )
             if photo_data and photo_info:
                 extension, mime_type = photo_info
@@ -356,7 +652,9 @@ def confirmation():
     reference = session.pop("person_report_confirmation", None)
     if not reference:
         return redirect(url_for("person_reports.index"))
-    return render_template("person_reports/confirmation.html", reference=reference)
+    report = PersonReport.query.filter_by(reference_code=reference).first()
+    return render_template("person_reports/confirmation.html", reference=reference,
+                           case_status=public_case_status_label(report) if report else "Searching")
 
 
 STOP_WORDS = {
@@ -378,7 +676,7 @@ def _overlap(left, right):
 
 
 def score_possible_match(missing, found):
-    """Return a transparent, unverified similarity score and its contributing signals."""
+    """Return a transparent, unconfirmed similarity score and its contributing signals."""
     if missing.report_type != "MISSING" or found.report_type != "FOUND":
         return 0, []
     basis, score = [], 0.0
@@ -425,11 +723,11 @@ def score_possible_match(missing, found):
 def _generate_possible_matches():
     missing_reports = PersonReport.query.filter(
         PersonReport.report_type == "MISSING",
-        PersonReport.report_status.in_(("PENDING", "VERIFIED")),
+        PersonReport.report_status == "PENDING",
     ).all()
     found_reports = PersonReport.query.filter(
         PersonReport.report_type == "FOUND",
-        PersonReport.report_status.in_(("PENDING", "VERIFIED")),
+        PersonReport.report_status == "PENDING",
     ).all()
     existing = {(row.missing_report_id, row.found_report_id)
                 for row in PersonReportMatch.query.all()}
@@ -463,7 +761,7 @@ def staff_board():
         query = query.filter_by(report_type=report_type)
     reports = query.order_by(PersonReport.submitted_at.desc()).limit(250).all()
     matches = (PersonReportMatch.query
-               .filter(PersonReportMatch.match_status.in_(("PENDING", "REVIEWED", "IDENTITY_VERIFIED")))
+               .filter(PersonReportMatch.match_status.in_(("PENDING", "REVIEWED", "IDENTITY_CHECKED")))
                .order_by(PersonReportMatch.match_score.desc(), PersonReportMatch.created_at.desc())
                .limit(100).all())
     counts = {kind: PersonReport.query.filter_by(report_type=kind,
@@ -478,7 +776,7 @@ def staff_board():
 @staff_required
 def generate_matches():
     added = _generate_possible_matches()
-    flash(f"Generated {added} new possible match(es). All remain unverified until staff review.", "success")
+    flash(f"Generated {added} new possible match(es). All require staff review.", "success")
     return redirect(url_for("person_reports.staff_board"))
 
 
@@ -516,17 +814,17 @@ def review_match(match_id):
     if action not in MATCH_STATUSES:
         abort(400, "Invalid match review status.")
     allowed_transitions = {
-        "PENDING": {"REVIEWED", "IDENTITY_VERIFIED", "DISMISSED"},
-        "REVIEWED": {"IDENTITY_VERIFIED", "DISMISSED"},
-        "IDENTITY_VERIFIED": {"REUNITED", "DISMISSED"},
+        "PENDING": {"REVIEWED", "IDENTITY_CHECKED", "DISMISSED"},
+        "REVIEWED": {"IDENTITY_CHECKED", "DISMISSED"},
+        "IDENTITY_CHECKED": {"REUNITED", "DISMISSED"},
         "REUNITED": set(),
         "DISMISSED": set(),
     }
     if action not in allowed_transitions.get(match.match_status, set()):
         flash("That match review step is not available from its current status.", "error")
         return redirect(url_for("person_reports.staff_board"))
-    if action == "IDENTITY_VERIFIED" and request.form.get("identity_check") != "on":
-        flash("Confirm that you verified both identities before recording this step.", "error")
+    if action == "IDENTITY_CHECKED" and request.form.get("identity_check") != "on":
+        flash("Confirm that both identities were checked before recording this step.", "error")
         return redirect(url_for("person_reports.staff_board"))
     if action == "REUNITED":
         if request.form.get("identity_check") != "on" or request.form.get("safe_reunification_check") != "on":

@@ -1,0 +1,20 @@
+{% extends "damage/base.html" %}
+{% block title %}My pending damage reports{% endblock %}
+{% block body %}
+<h1 class="h3">My pending reports</h1>
+<p>Only your reports waiting for staff review are shown here. You can edit them until staff reviews them.</p>
+{% for report in reports %}
+  <article class="panel mb-3">
+    <div class="d-flex justify-content-between flex-wrap gap-2">
+      <h2 class="h5 mb-1">{{ report.damage_type.replace('_', ' ').title() }}: {{ report.location_text }}</h2>
+      <span class="badge text-bg-warning">Pending</span>
+    </div>
+    <p class="mb-2">{{ areas.get(report.area_id, 'District unavailable') }} · Ref: {{ report.reference_code }}</p>
+    <p>{{ report.description }}</p>
+    <a class="btn btn-primary" href="{{ url_for('damage.edit_my_pending', report_id=report.id) }}">Update report</a>
+  </article>
+{% else %}
+  <p class="panel">You have no pending damage reports.</p>
+{% endfor %}
+<a href="{{ url_for('damage.submit') }}">Submit a damage report</a>
+{% endblock %}

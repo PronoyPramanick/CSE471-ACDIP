@@ -1,3 +1,4 @@
+{% from "_brandbar.html" import brandbar %}
 
 <!DOCTYPE html>
 <html lang="en">
@@ -5,8 +6,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Manage Rescue Requests</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='brand_ui.css', v=3) }}">
 </head>
 <body>
+  {{ brandbar(url_for('dashboard'), 'Authorized staff workspace', url_for('dashboard')) }}
+
     <h2>Manage Rescue Requests</h2>
 
     {% for rescue in requests_list %}

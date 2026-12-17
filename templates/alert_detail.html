@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d2435">
+  <title>{{ alert.title }} | SURAKSHA alerts</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='login.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='disaster.css', v=4) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='brand_ui.css', v=3) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='theme.css') }}">
+  <style>
+    .alert-detail-page{display:block!important;place-items:initial!important;padding:0!important}
+    .alert-detail-shell{width:min(920px,100%);margin:0 auto;padding:16px 24px 36px}
+    .alert-detail-card{padding:clamp(20px,4vw,36px);border:1px solid #dce5ec;border-radius:14px;background:#fff;box-shadow:0 10px 30px #19375010}
+    .alert-detail-back{display:inline-flex;margin:0 0 16px;color:#08795f;font-size:13px;font-weight:750;text-decoration:none}
+    .alert-detail-meta{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+    .alert-detail-tag{padding:6px 10px;border-radius:999px;background:#eaf3f2;color:#17665c;font-size:11px;font-weight:800}
+    .alert-detail-tag.status{background:#e4f8ed;color:#17663c}
+    .alert-detail-card h1{margin:0 0 10px;color:#102b4c;font-size:clamp(27px,4vw,38px);line-height:1.18}
+    .alert-detail-location{margin:0 0 22px;color:#08795f;font-size:15px;font-weight:750}
+    .alert-detail-instructions{padding:18px;border-left:4px solid #159b70;border-radius:8px;background:#f4f8f8;color:#344a60;font-size:16px;line-height:1.7;white-space:pre-line}
+    .alert-detail-info{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:20px}
+    .alert-detail-info>div{padding:12px;border:1px solid #e4eaf0;border-radius:8px}
+    .alert-detail-info small{display:block;margin-bottom:5px;color:#71839a;font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+    .alert-detail-info strong,.alert-detail-info a{color:#19334b;font-size:13px;overflow-wrap:anywhere}
+    .alert-detail-time{display:block;margin-top:20px;color:#71839a;font-size:12px}
+    :root[data-theme="dark"] .alert-detail-card{background:#1b2833;border-color:#344653;color:#e2eaf0}
+    :root[data-theme="dark"] .alert-detail-card h1,:root[data-theme="dark"] .alert-detail-info strong{color:#edf4f8}
+    :root[data-theme="dark"] .alert-detail-instructions,:root[data-theme="dark"] .alert-detail-info>div{background:#202f3b;border-color:#3a4d5c;color:#e2eaf0}
+    @media(max-width:600px){.alert-detail-shell{padding:12px}.alert-detail-info{grid-template-columns:1fr}}
+  </style>
+</head>
+<body class="dashboard-page alert-detail-page">
+  {% from "_brandbar.html" import brandbar %}
+  {{ brandbar(url_for('dashboard'), 'Official disaster information', url_for('alerts_dashboard'), 'All alerts') }}
+  <main class="alert-detail-shell">
+    <a class="alert-detail-back" href="{{ url_for('dashboard') }}">← Back to dashboard</a>
+    <article class="alert-detail-card severity-{{ alert.severity }}">
+      <div class="alert-detail-meta"><span class="alert-detail-tag">{{ alert.category|title }}</span><span class="alert-detail-tag">{{ alert.severity|title }} severity</span><span class="alert-detail-tag status">{{ alert.status|title }}</span></div>
+      <h1>{{ alert.title }}</h1>
+      <p class="alert-detail-location">Affected district(s): {{ alert.location }}</p>
+      <div class="alert-detail-instructions">{{ alert.details }}</div>
+      <div class="alert-detail-info">
+        {% if alert.source %}<div><small>Information source</small><strong>{{ alert.source }}</strong></div>{% endif %}
+        {% if alert.published_at %}<div><small>Published</small><strong>{{ alert.published_at.strftime('%d %b %Y, %I:%M %p') }} UTC</strong></div>{% endif %}
+        {% if alert.expires_at %}<div><small>Expires</small><strong>{{ alert.expires_at.strftime('%d %b %Y, %I:%M %p') }} UTC</strong></div>{% endif %}
+      </div>
+      <time class="alert-detail-time" datetime="{{ (alert.published_at or alert.created_at).isoformat() }}">Latest update: {{ (alert.published_at or alert.created_at).strftime('%d %b %Y, %I:%M %p') }} UTC</time>
+      {% if alert.status == 'published' %}<p class="severity-source-note">This alert was verified and published by authorized staff. Follow local authority instructions.</p>{% endif %}
+    </article>
+  </main>
+  <script src="{{ url_for('static', filename='theme.js') }}" data-authenticated="{{ 'true' if session.get('user_id') or session.get('volunteer_id') else 'false' }}" data-logout-url="{{ url_for('logout') }}" data-account-role="{{ session.get('user_role') or ('Volunteer' if session.get('volunteer_id') else 'Citizen') }}"></script>
+</body>
+</html>

@@ -9,17 +9,20 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='disaster.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='theme.css') }}">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='brand_ui.css', v=3) }}">
 </head>
 <body class="dashboard-page">
   <main class="dashboard-shell disaster-shell">
     <header class="dashboard-header">
       <a class="brand dashboard-brand" href="{{ url_for('disaster_dashboard') }}">
-        <span class="brand-mark" aria-hidden="true">S</span>
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 64 72" fill="none"><path d="M32 3 58 13v22c0 16-10 27-26 34C16 62 6 51 6 35V13L32 3Z"/><path d="M17 35h30M22 31l10-11 10 11M25 48c5-5 9 5 14 0s8 1 10 1"/><path d="M32 24v9"/></svg></span>
         <span><strong>SURAKSHA</strong><small>Bangladesh disaster intelligence</small></span>
       </a>
       <nav class="intel-nav" aria-label="Main navigation">
         <a href="{{ url_for('shelters.shelter_list') }}">Shelter locator</a>
         <a href="{{ url_for('shelters.facilities_overview') }}">Shelter facilities</a>
+        <a href="{{ url_for('alerts_dashboard') }}">Disaster alerts</a>
+        <a href="{{ url_for('affected_areas') }}">Affected areas</a>
         <a href="{{ url_for('person_reports.index') }}">Missing &amp; Found</a>
         {% if session.get('user_id') %}<a class="logout-button" href="{{ url_for('dashboard') }}">Dashboard</a>
         {% else %}<a href="{{ url_for('login') }}">Sign in</a>{% endif %}
