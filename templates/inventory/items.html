@@ -1,0 +1,27 @@
+{% extends "inventory/base.html" %}
+{% block title %}Relief items{% endblock %}
+{% block heading %}Relief items{% endblock %}
+{% block intro %}<p>The kinds of relief supplies you track, with the unit and the low-stock threshold used for warnings.</p>{% endblock %}
+{% block content %}
+<div class="sh-actions" style="margin-bottom:16px"><a class="sh-btn" href="{{ url_for('inventory.item_form') }}">+ Add relief item</a></div>
+<div class="sh-card">
+  <div class="sh-table-wrap">
+    <table class="sh-table">
+      <thead><tr><th>Item</th><th>Unit</th><th class="inv-num">Low-stock threshold</th><th>Description</th><th>Active</th><th></th></tr></thead>
+      <tbody>
+      {% for i in items %}
+        <tr class="{{ 'inv-inactive' if not i.is_active }}">
+          <td>{{ i.item_name }}</td><td>{{ i.unit_name }}</td>
+          <td class="inv-num">{{ i.low_stock_threshold|inv_qty }}</td>
+          <td>{{ i.description or '-' }}</td>
+          <td>{{ 'Yes' if i.is_active else 'No' }}</td>
+          <td><a class="sh-btn small secondary" href="{{ url_for('inventory.item_form', item_id=i.id) }}">Edit</a></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6">No relief items yet. Use "Add relief item".</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

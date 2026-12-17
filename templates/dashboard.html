@@ -19,6 +19,7 @@
       <a href="{{ url_for('disaster_dashboard') }}">Disaster news</a>
       <a href="{{ url_for('person_reports.index') }}">Missing &amp; found</a>
       {% if session.get('user_role') == 'admin' %}<a href="{{ url_for('shelters.staff_list') }}">Manage shelters</a>
+      <a href="{{ url_for('inventory.stock_list') }}">Relief inventory</a>
       {% else %}<a href="{{ url_for('shelters.shelter_list') }}">Shelter information</a>{% endif %}
       <a href="{{ url_for('damage.submit') }}">Report damage</a>
       <a href="{{ url_for('volunteer.apply') }}">Volunteer</a>
@@ -66,6 +67,7 @@
       <a class="feature-button feature-people" href="{{ url_for('person_reports.index') }}"><span class="feature-icon" aria-hidden="true">&#9825;</span><span><strong>Missing &amp; found</strong><small>Search submitted reports</small></span><b aria-hidden="true">&#8594;</b></a>
       {% if session.get('user_role') == 'admin' %}
         <a class="feature-button feature-shelters" href="{{ url_for('shelters.staff_list') }}"><span class="feature-icon" aria-hidden="true">&#8982;</span><span><strong>Manage shelters</strong><small>Manage shelters and facilities</small></span><b aria-hidden="true">&#8594;</b></a>
+        <a class="feature-button feature-shelters" href="{{ url_for('inventory.stock_list') }}"><span class="feature-icon" aria-hidden="true">&#9638;</span><span><strong>Relief inventory</strong><small>Track relief stock and shortages</small></span><b aria-hidden="true">&#8594;</b></a>
       {% else %}
         <a class="feature-button feature-shelters" href="{{ url_for('shelters.shelter_list') }}"><span class="feature-icon" aria-hidden="true">&#8982;</span><span><strong>Shelter information</strong><small>Find shelters and facilities</small></span><b aria-hidden="true">&#8594;</b></a>
       {% endif %}

@@ -1,0 +1,38 @@
+{% extends "inventory/base.html" %}
+{% block title %}Update stock{% endblock %}
+{% block heading %}Update stock{% endblock %}
+{% block intro %}<p>Add received stock or remove issued stock. Stock can never go below zero, and every change is saved in the history.</p>{% endblock %}
+{% block content %}
+<div class="sh-card">
+  {% if not items or not locations %}
+    <p class="notice error">You need at least one active <a href="{{ url_for('inventory.item_form') }}">relief item</a> and one active <a href="{{ url_for('inventory.location_form') }}">storage location</a> first.</p>
+  {% endif %}
+  <form class="sh-form" method="post" action="{{ url_for('inventory.stock_update') }}">
+    <input type="hidden" name="csrf_token" value="{{ inventory_csrf_token() }}">
+    <label>Relief item *
+      <select name="item_id" required>
+        <option value="" disabled {{ 'selected' if not form.get('item_id') }}>Select item</option>
+        {% for i in items %}<option value="{{ i.id }}" {{ 'selected' if i.id|string == form.get('item_id') }}>{{ i.item_name }} ({{ i.unit_name }})</option>{% endfor %}
+      </select></label>
+    <label>Storage location *
+      <select name="location_id" required>
+        <option value="" disabled {{ 'selected' if not form.get('location_id') }}>Select location</option>
+        {% for l in locations %}<option value="{{ l.id }}" {{ 'selected' if l.id|string == form.get('location_id') }}>{{ l.location_name }}</option>{% endfor %}
+      </select></label>
+    <div class="wide inv-radio" role="radiogroup" aria-label="Action">
+      <label><input type="radio" name="action" value="add" required {{ 'checked' if form.get('action', 'add') == 'add' }}> Add stock (received)</label>
+      <label><input type="radio" name="action" value="remove" {{ 'checked' if form.get('action') == 'remove' }}> Remove stock (issued / lost)</label>
+    </div>
+    <label>Quantity *
+      <input name="quantity" inputmode="decimal" required placeholder="e.g. 50 or 12.5" value="{{ form.get('quantity', '') }}"></label>
+    <label>Reference (optional)
+      <input name="reference_text" maxlength="100" placeholder="Delivery note, order number..." value="{{ form.get('reference_text', '') }}"></label>
+    <label class="wide">Notes (optional)
+      <textarea name="notes" rows="2" maxlength="1000">{{ form.get('notes', '') }}</textarea></label>
+    <div class="wide sh-actions">
+      <button class="sh-btn" type="submit">Save stock change</button>
+      <a class="sh-btn secondary" href="{{ url_for('inventory.stock_list') }}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
