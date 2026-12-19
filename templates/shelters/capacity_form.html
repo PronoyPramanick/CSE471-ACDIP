@@ -1,0 +1,21 @@
+{% extends "shelters/base.html" %}
+{% block title %}Update capacity{% endblock %}
+{% block eyebrow %}STAFF TOOLS{% endblock %}
+{% block heading %}{{ s.shelter_name }}{% endblock %}
+{% block intro %}<p><a href="{{ url_for('capacity.staff_overview') }}">&larr; All shelters</a></p>{% endblock %}
+{% block content %}
+{% set c = capacity_view(s) %}
+<div class="sh-card"><p>Now: <strong>{{ c.remaining }}</strong> places remaining ({{ c.occupied }} of {{ c.total }} occupied).
+  {% if c.updated_at %}Last updated {{ c.updated_at|shelter_dt }}.{% else %}Never updated by staff.{% endif %}</p>
+  <form method="post" class="sh-form">
+    <input type="hidden" name="csrf_token" value="{{ shelter_csrf_token() }}">
+    <label>Total capacity (people) *<input name="total_capacity" inputmode="numeric" pattern="[0-9]*" required value="{{ form.total_capacity }}"></label>
+    <label>Current occupancy (people) *<input name="current_occupancy" inputmode="numeric" pattern="[0-9]*" required value="{{ form.current_occupancy }}"></label>
+    <div class="sh-actions wide"><button class="sh-btn" type="submit">Save capacity</button></div>
+    <p class="wide sh-muted">Saving also confirms the figures are current, even if they did not change.</p>
+  </form></div>
+<div class="sh-card"><h2>Recent updates</h2><div class="sh-table-wrap"><table class="sh-table">
+  <thead><tr><th>When</th><th>Total</th><th>Occupied</th><th>Remaining</th></tr></thead><tbody>
+  {% for h in history %}<tr><td>{{ h.recorded_at|shelter_dt }}</td><td>{{ h.total_capacity }}</td><td>{{ h.occupancy }}</td><td>{{ h.total_capacity - h.occupancy }}</td></tr>
+  {% else %}<tr><td colspan="4">No updates yet.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

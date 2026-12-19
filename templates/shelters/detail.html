@@ -14,6 +14,7 @@
   {% else %}
     <div class="sh-stale">Details not yet verified by staff.</div>
   {% endif %}
+  {% include "shelters/_capacity.html" %}
 </div>
 
 {% if s.latitude is not none and s.longitude is not none %}

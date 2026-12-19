@@ -43,3 +43,4 @@
 .sh-disclaimer{margin:0 0 18px;padding:11px 13px;border-radius:7px;background:#fff8e6;border:1px solid #f1deaa;color:#7a5a00;font-size:12px;line-height:1.5}
 .sh-compare-box{margin-right:6px;width:17px;height:17px;accent-color:#11966c}
 @media(max-width:700px){.sh-form{grid-template-columns:1fr}.sh-fac-row{grid-template-columns:1fr}#sh-map{height:300px}}
+.sh-capacity{margin-top:12px}.sh-cap-line{margin:0 0 6px}.sh-cap-bar{height:8px;background:#e3e8ee;border-radius:4px;overflow:hidden}.sh-cap-bar span{display:block;height:100%;background:#11966c}.sh-cap-bar.full span{background:#c0392b}
