@@ -3,6 +3,9 @@
 
 # Environment variables and secrets
 .env
+client_secret*.json
+oauth*.json
+token*.json
 
 # Python cache
 __pycache__/

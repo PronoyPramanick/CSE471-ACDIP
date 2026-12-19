@@ -1,6 +1,8 @@
 :root{color-scheme:light}
 :root[data-theme="dark"]{color-scheme:dark}
 .theme-toggle{position:fixed;z-index:2000;right:18px;bottom:18px;padding:10px 14px;border:1px solid #bcc9d1;border-radius:999px;background:#fff;color:#183247;box-shadow:0 5px 18px #0002;font-family:inherit;font-size:12px;font-weight:700;line-height:1.2;cursor:pointer}
+.dashboard-shortcut{position:fixed;z-index:2000;left:18px;bottom:18px;display:inline-flex;align-items:center;justify-content:center;min-height:39px;padding:9px 15px;border:1px solid #176b58;border-radius:999px;background:#176b58;color:#fff!important;box-shadow:0 5px 18px #0002;font-family:inherit;font-size:12px;font-weight:800;text-decoration:none}
+.dashboard-shortcut:hover{background:#0f5848;color:#fff!important;text-decoration:none;transform:translateY(-1px)}
 .theme-toggle:hover{transform:translateY(-1px)}
 .global-account-bar{position:fixed;z-index:2000;top:8px;right:18px;display:flex;align-items:center;gap:12px;padding:7px 9px 7px 14px;border:1px solid #344b58;border-radius:12px;background:#1b2b36;color:#f2f6f8;box-shadow:0 5px 18px #0002}
 .global-account-bar.is-inline{position:static;flex:none;margin-left:auto}
@@ -61,6 +63,8 @@
 @media(prefers-reduced-motion:reduce){.theme-toggle{transition:none}}
 @media(max-width:700px){.global-account-bar{top:8px;right:10px;gap:8px;padding:5px 6px 5px 10px}.global-account-bar strong{font-size:11px}.global-logout-button{padding:7px 10px;font-size:10px}}
 @media(max-width:420px){.global-account-bar{right:8px}.theme-toggle{right:10px;bottom:12px}}
+:root[data-theme="dark"] .dashboard-shortcut{background:#176b58;color:#fff!important;border-color:#3c9b7f}
+@media(max-width:420px){.dashboard-shortcut{left:10px;bottom:12px;min-height:37px;padding:8px 12px;font-size:11px}}
 :root[data-theme="dark"] .person-directory-hero>div:first-child>p:last-child{color:#c4d2dc!important}
 :root[data-theme="dark"] .directory-tab span{color:#d5e0e7!important}
 :root[data-theme="dark"] .directory-tab input:checked+span{background:#344955!important;border-color:#506571!important;color:#fff!important}
@@ -74,3 +78,38 @@
 :root[data-theme="dark"] .public-detail-badges .searching-status{background:#54232b!important;color:#ffb7bf!important}
 :root[data-theme="dark"] .public-detail-badges .found-status{background:#194533!important;color:#b6f0d1!important}
 :root[data-theme="dark"] .public-detail-badges .care-status{background:#344550!important;color:#d7e2e9!important}
+
+/* Shared dark palette for pages and components that use inline or legacy styles. */
+:root[data-theme="dark"] body{background-color:#101820!important;color:#d5e0e7!important}
+:root[data-theme="dark"] body :is(h1,h2,h3,h4,h5,h6){color:#edf4f8!important}
+:root[data-theme="dark"] body :is(p,li,label,legend,small,span,strong,b,em,summary,time,dt,dd,figcaption,blockquote,th,td,caption){color:#cbd6de!important}
+:root[data-theme="dark"] body a:not(.feature-button):not(.brand):not(.dashboard-mini-brand):not([class*="button"]):not(.btn):not(.sh-btn){color:#8bd2f2!important}
+:root[data-theme="dark"] body :is(button,.btn,[type="submit"],[type="button"]){color:#f5f8fa}
+:root[data-theme="dark"] body :is(input,textarea,select,option){background-color:#111b23!important;color:#e2eaf0!important;border-color:#465965!important}
+:root[data-theme="dark"] body :is(input,textarea,select)::placeholder{color:#9aabb7!important}
+:root[data-theme="dark"] body :is(table,th,td){border-color:#3a4c58!important}
+:root[data-theme="dark"] body :is(hr,.border,.border-top,.border-bottom){border-color:#344653!important}
+:root[data-theme="dark"] body :is(.notice,.alert,.flash,.error,.success){border-color:#465965!important}
+:root[data-theme="dark"] body :is(.text-muted,.text-secondary,.muted,.help-text,.form-text){color:#aebdc8!important}
+:root[data-theme="dark"] body :is(.badge,.chip,.pill){color:#e7eef3}
+:root[data-theme="dark"] body :is(.input-wrap,.role-choice,.create-account,.sh-tag,.sh-disclaimer,.inv-summary a,.inv-row-low td,.inv-row-out td,.messages,.assessment,.chatbot-note,.tracking-card,.result,.alert-detail-info>div,.directory-tabs,.person-search-form,.staff-warning,.staff-report-card,.match-card,.review-match){background:#1b2833!important;border-color:#3a4d5c!important;color:#d5e0e7!important}
+:root[data-theme="dark"] body :is(.sh-tag,.inv-status.ok,.inv-status.low,.inv-status.out,.case-type,.case-status,.match-review-pill){background:#293a48!important;color:#dce7ee!important}
+:root[data-theme="dark"] body :is(.inv-row-low td,.inv-row-out td,.sh-table th){background:#202f3b!important;color:#d5e0e7!important}
+:root[data-theme="dark"] body :is(.message.bot,.bot){background:#203a35!important;color:#e0f0e9!important}
+:root[data-theme="dark"] body :is(.user,.user .message){background:#176b55!important;color:#fff!important}
+:root[data-theme="dark"] body :is(.text-bg-success,.text-bg-danger,.text-bg-warning,.text-bg-info,.badge-success,.badge-danger){color:#f5f8fa!important}
+:root[data-theme="dark"] .theme-toggle{background:#233440!important;color:#f3f7fa!important;border-color:#526671!important}
+:root[data-theme="dark"] .leaflet-bar a,:root[data-theme="dark"] .leaflet-control-layers{background:#1b2833!important;color:#e2eaf0!important;border-color:#465965!important}
+:root[data-theme="dark"] body :is(.emergency-note,.sh-nav a,.sh-btn.secondary,.privacy-banner,.reference-box,.form-errors,.staff-flash,.staff-empty,.match-actions,.match-review,.review-match){background:#202f3b!important;border-color:#3a4d5c!important;color:#d5e0e7!important}
+:root[data-theme="dark"] body :is(.sh-nav a.active,.sh-btn,.submit-button,.person-button){background:#176b58!important;color:#fff!important;border-color:#258a70!important}
+:root[data-theme="dark"] body :is(.alert-detail-tag,.sh-table th,.sh-tag,.staff-warning){background:#293a48!important;color:#dce7ee!important;border-color:#465965!important}
+:root[data-theme="dark"] body :is(.notice.error,.staff-flash.error,.form-errors){background:#482a30!important;color:#ffc0c8!important;border-color:#74404a!important}
+:root[data-theme="dark"] body :is(.notice.success,.staff-flash:not(.error)){background:#1b3b32!important;color:#b8edd2!important;border-color:#315e4e!important}
+/* Final contrast guard: legacy page-level inline colors must not leave dark text hidden. */
+:root[data-theme="dark"] body *{color:#e2eaf0!important}
+:root[data-theme="dark"] body :is(h1,h2,h3,h4,h5,h6){color:#f3f7fa!important}
+:root[data-theme="dark"] body :is(a,.dashboard-shortcut,.theme-toggle){color:#9adcf7!important}
+:root[data-theme="dark"] body :is(button,.btn,[type="submit"],[type="button"]){color:#fff!important}
+:root[data-theme="dark"] body :is([class*="-card"],[class*="-panel"],[class*="-box"],[class*="-section"],[class*="-results"],[class*="-wrap"],.container,.bg-white,.bg-light,.bg-body){background-color:#1b2833!important}
+:root[data-theme="dark"] body :is([class*="badge"],[class*="pill"],[class*="tag"],[class*="chip"]){background-color:#293a48!important;color:#eef4f7!important}
+:root[data-theme="dark"] body [style*="background: white" i],:root[data-theme="dark"] body [style*="background:white" i],:root[data-theme="dark"] body [style*="background: #fff" i],:root[data-theme="dark"] body [style*="background:#fff" i]{background-color:#1b2833!important}

@@ -7,7 +7,7 @@
   <title>Missing &amp; Found Persons | SURAKSHA</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='login.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='person_reports.css', v=6) }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='theme.css', v=2) }}">  <link rel="stylesheet" href="{{ url_for('static', filename='brand_ui.css', v=3) }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='theme.css', v=3) }}">  <link rel="stylesheet" href="{{ url_for('static', filename='brand_ui.css', v=5) }}">
 </head>
 <body class="dashboard-page">
   {{ brandbar(url_for('dashboard'), 'Missing & Found', url_for('dashboard')) }}
@@ -88,5 +88,5 @@
     filterForm.querySelector('select[name="district_id"]')?.addEventListener("change", applyFilters);
   })();
 </script>
-<script src="{{ url_for('static', filename='theme.js') }}" data-authenticated="{{ 'true' if session.get('user_id') or session.get('volunteer_id') else 'false' }}" data-logout-url="{{ url_for('logout') }}" data-account-role="{{ session.get('user_role') or ('Volunteer' if session.get('volunteer_id') else 'Citizen') }}"></script></body>
+<script src="{{ url_for('static', filename='theme.js', v=4) }}" data-authenticated="{{ 'true' if session.get('user_id') or session.get('volunteer_id') else 'false' }}" data-logout-url="{{ url_for('logout') }}" data-account-role="{{ session.get('user_role') or ('Volunteer' if session.get('volunteer_id') else 'Citizen') }}"></script></body>
 </html>

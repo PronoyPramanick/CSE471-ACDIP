@@ -80,6 +80,14 @@ SECRET_KEY=replace-with-a-long-random-value
 
 The project loads `.env` automatically. `.env` is ignored by Git, so each developer keeps their own local copy. When using Neon, a separate local PostgreSQL installation is not required.
 
+Volunteer approval emails use the Gmail API. Add the OAuth client ID and secret, sender Gmail address, and `BASE_URL` (the public app URL if applicants access it remotely) to `.env`. To authorize Gmail, pass Google's downloaded OAuth client JSON to the setup helper:
+
+```powershell
+python gmail_setup.py C:\path\to\client_secret.json
+```
+
+The helper uses a localhost redirect URI already registered in that client JSON and saves the refresh token to `.env`. Stop the local Flask server first if it is already using the registered callback port.
+
 ### 5. Create or update the database tables
 
 With `.venv` active and `.env` configured, run:

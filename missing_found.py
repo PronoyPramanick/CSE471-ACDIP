@@ -8,11 +8,11 @@ import uuid
 
 from flask import (Blueprint, abort, current_app, flash, redirect, render_template,
                    request, send_from_directory, session, url_for)
-from sqlalchemy import or_
+from sqlalchemy import or_, select
 
 from damage import Area, current_staff, image_kind
 from extensions import db
-from volunteer import approved as approved_volunteer
+from volunteer import Application as VolunteerApplication
 
 
 bp = Blueprint("person_reports", __name__, url_prefix="/person-reports")
@@ -132,11 +132,20 @@ bp.add_app_template_global(public_case_status_label, "public_case_status_label")
 def can_update_case_status():
     if current_staff():
         return True
-    volunteer_id = session.get("volunteer_id")
-    if not volunteer_id:
+    if session.get("user_role") != "volunteer" or not session.get("user_id"):
         return False
     try:
-        return approved_volunteer(account_id=uuid.UUID(volunteer_id)) is not None
+        users = db.metadata.tables.get("users")
+        user = (
+            db.session.execute(select(users).where(users.c.id == session["user_id"]))
+            .mappings().first()
+            if users is not None else None
+        )
+        return bool(user and VolunteerApplication.query.filter_by(
+            email=user["email"],
+            volunteer_id=user["volunteer_id"],
+            application_status="APPROVED",
+        ).first())
     except (ValueError, TypeError):
         return False
 

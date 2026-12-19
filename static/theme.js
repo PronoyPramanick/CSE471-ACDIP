@@ -12,6 +12,20 @@
     }
   };
   setTheme(saved || (preferred ? 'dark' : 'light'));
+
+  const hasDashboardLink = Array.from(document.querySelectorAll('a[href]')).some((link) => {
+    try { return new URL(link.href, window.location.href).pathname === '/dashboard'; }
+    catch { return false; }
+  });
+  if (!hasDashboardLink) {
+    const dashboard = document.createElement('a');
+    dashboard.href = '/dashboard';
+    dashboard.className = 'dashboard-shortcut';
+    dashboard.textContent = 'Dashboard';
+    dashboard.setAttribute('aria-label', 'Go to dashboard');
+    document.body.append(dashboard);
+  }
+
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'theme-toggle';

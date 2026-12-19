@@ -17,7 +17,7 @@
             margin: 0;
             padding: 40px 15px;
         }
-        .container {
+        .container.tracking-card {
             max-width: 600px;
             margin: auto;
             background: white;
@@ -59,13 +59,14 @@
             color: #173b63;
         }
     </style>
-  <link rel="stylesheet" href="{{ url_for('static', filename='brand_ui.css', v=3) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='brand_ui.css', v=5) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='theme.css', v=3) }}">
 </head>
 
 <body>
   {{ brandbar(url_for('dashboard'), 'Disaster Management System', url_for('dashboard')) }}
 
-<div class="container">
+<div class="container tracking-card">
     <h1>Track Your Rescue Request</h1>
     <p>Enter the reference code you received after submitting your rescue request.</p>
 
@@ -142,5 +143,6 @@
 </script>
 {% endif %}
 
+  <script src="{{ url_for('static', filename='theme.js', v=4) }}" data-authenticated="{{ 'true' if session.get('user_id') else 'false' }}" data-logout-url="{{ url_for('logout') }}" data-account-role="{{ session.get('user_role', 'citizen') }}"></script>
 </body>
 </html>

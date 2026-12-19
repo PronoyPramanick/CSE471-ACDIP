@@ -1,0 +1,31 @@
+{% extends "damage/base.html" %}
+{% block title %}Edit volunteer application{% endblock %}
+{% block body %}
+<h1 class="h3">Edit volunteer application</h1>
+<p class="text-secondary">Update your contact and application details. Your status and Volunteer ID cannot be changed here.</p>
+{% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+<form method="post" enctype="multipart/form-data" class="panel row g-3">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  {% set f = request.form %}
+  {% for key, label, kind in [('full_name','Full name','text'),('email','Email','email'),('phone','Phone','tel'),('address_text','Address','text')] %}
+    <label class="col-md-6">{{ label }}<input class="form-control" name="{{ key }}" type="{{ kind }}" maxlength="{{ {'full_name':150,'email':255,'phone':30,'address_text':500}[key] }}" value="{{ f.get(key, application|attr(key)) }}" required></label>
+  {% endfor %}
+  <label class="col-12">District
+    <select class="form-select" name="area_id" required>
+      {% for area in areas %}<option value="{{ area.id }}" {{ 'selected' if f.get('area_id', application.area_id|string) == area.id|string }}>{{ area.area_name }}</option>{% endfor %}
+    </select>
+  </label>
+  <label class="col-md-6">Identification type
+    <select class="form-select" name="identification_type" required>
+      {% for value, label in [('passport','Passport'),('nid','NID'),('birth_certificate','Birth certificate')] %}
+        <option value="{{ value }}" {{ 'selected' if f.get('identification_type', application.identification_type) == value }}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label class="col-md-6">Replace identification PDF (optional, max 5 MB)<input class="form-control" type="file" name="identification_pdf" accept="application/pdf,.pdf"></label>
+  <label class="col-md-6">Replace photo (optional, JPG/PNG/WebP, max 5 MB)<input class="form-control" type="file" name="profile_photo" accept="image/jpeg,image/png,image/webp"></label>
+  <label class="col-md-6">Relevant skills<textarea class="form-control" name="relevant_skills" maxlength="1000" required>{{ f.get('relevant_skills', application.relevant_skills) }}</textarea></label>
+  <label class="col-12">Areas of interest<textarea class="form-control" name="areas_of_interest" maxlength="1000" required>{{ f.get('areas_of_interest', application.areas_of_interest) }}</textarea></label>
+  <div class="col-12 d-flex gap-2"><button class="btn btn-primary" type="submit">Save updates</button><a class="btn btn-outline-secondary" href="{{ url_for('volunteer.my_application') }}">Cancel</a></div>
+</form>
+{% endblock %}

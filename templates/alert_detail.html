@@ -7,8 +7,8 @@
   <title>{{ alert.title }} | SURAKSHA alerts</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='login.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='disaster.css', v=4) }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='brand_ui.css', v=3) }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='theme.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='brand_ui.css', v=5) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='theme.css', v=3) }}">
   <style>
     .alert-detail-page{display:block!important;place-items:initial!important;padding:0!important}
     .alert-detail-shell{width:min(920px,100%);margin:0 auto;padding:16px 24px 36px}
@@ -50,6 +50,6 @@
       {% if alert.status == 'published' %}<p class="severity-source-note">This alert was verified and published by authorized staff. Follow local authority instructions.</p>{% endif %}
     </article>
   </main>
-  <script src="{{ url_for('static', filename='theme.js') }}" data-authenticated="{{ 'true' if session.get('user_id') or session.get('volunteer_id') else 'false' }}" data-logout-url="{{ url_for('logout') }}" data-account-role="{{ session.get('user_role') or ('Volunteer' if session.get('volunteer_id') else 'Citizen') }}"></script>
+  <script src="{{ url_for('static', filename='theme.js', v=4) }}" data-authenticated="{{ 'true' if session.get('user_id') or session.get('volunteer_id') else 'false' }}" data-logout-url="{{ url_for('logout') }}" data-account-role="{{ session.get('user_role') or ('Volunteer' if session.get('volunteer_id') else 'Citizen') }}"></script>
 </body>
 </html>

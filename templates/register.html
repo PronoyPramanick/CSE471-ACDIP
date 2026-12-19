@@ -6,17 +6,17 @@
   <meta name="theme-color" content="#0d2435">
   <title>Create account | SURAKSHA</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='login.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='theme.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='brand_ui.css', v=3) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='theme.css', v=3) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='brand_ui.css', v=5) }}">
 </head>
 <body>
   <main class="login-layout register-layout">
     <section class="story-panel register-story" aria-label="About SURAKSHA">
       <div class="story-shade"></div>
       <div class="story-content">
-        <a class="brand" href="{{ url_for('login') }}" aria-label="SURAKSHA home">
-          <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 64 72" fill="none"><path d="M32 3 58 13v22c0 16-10 27-26 34C16 62 6 51 6 35V13L32 3Z" stroke="currentColor" stroke-width="3"/><path d="M17 35h30M22 31l10-11 10 11M25 48c5-5 9 5 14 0s8 1 10 1" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M32 24v9" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg></span>
-          <span><strong>SURAKSHA</strong><small>Disaster Management System<br>in Bangladesh</small></span>
+        <a class="brand suraksha-image-brand" href="{{ url_for('login') }}" aria-label="সুরক্ষা হোম">
+          <img class="suraksha-emblem-img" src="{{ url_for('static', filename='suraksha-emblem.png') }}" alt="">
+          <span class="bangla-brand-name">সুরক্ষা</span>
         </a>
         <div class="story-copy register-story-copy">
           <p class="eyebrow">TOGETHER FOR A SAFER BANGLADESH</p>
@@ -74,7 +74,7 @@
 
           <div class="volunteer-id-field" id="volunteer-id-field" {% if request.form.get('role') != 'volunteer' %}hidden{% endif %}>
             <label for="volunteer-id">Volunteer ID</label>
-            <div class="input-wrap"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M6 16c.7-2 5.3-2 6 0m3-5h3m-3 3h3"/></svg><input id="volunteer-id" name="volunteer_id" type="text" placeholder="Enter your volunteer ID" value="{{ request.form.get('volunteer_id', '') }}" {% if request.form.get('role') == 'volunteer' %}required{% endif %}><span class="field-hint" title="Your volunteer ID is provided by your organization." aria-label="Your volunteer ID is provided by your organization.">i</span></div>
+            <div class="input-wrap"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M6 16c.7-2 5.3-2 6 0m3-5h3m-3 3h3"/></svg><input id="volunteer-id" name="volunteer_id" type="text" placeholder="Enter the Volunteer ID from your approval email" value="{{ request.form.get('volunteer_id', '') }}" {% if request.form.get('role') == 'volunteer' %}required{% endif %}><span class="field-hint" title="Use the Volunteer ID from your approval email. It must match the approved application email." aria-label="Use the Volunteer ID from your approval email. It must match the approved application email.">i</span></div>
           </div>
 
           <button class="submit-button register-submit" type="submit"><span aria-hidden="true">＋</span> Create account</button>
@@ -103,6 +103,6 @@
       button.setAttribute('aria-label', input.type === 'password' ? 'Show password' : 'Hide password');
     }));
   </script>
-  <script src="{{ url_for('static', filename='theme.js') }}" data-authenticated="{{ 'true' if session.get('user_id') or session.get('volunteer_id') else 'false' }}" data-logout-url="{{ url_for('logout') }}" data-account-role="{{ session.get('user_role') or ('Volunteer' if session.get('volunteer_id') else 'Citizen') }}"></script>
+  <script src="{{ url_for('static', filename='theme.js', v=4) }}" data-authenticated="{{ 'true' if session.get('user_id') or session.get('volunteer_id') else 'false' }}" data-logout-url="{{ url_for('logout') }}" data-account-role="{{ session.get('user_role') or ('Volunteer' if session.get('volunteer_id') else 'Citizen') }}"></script>
 </body>
 </html>

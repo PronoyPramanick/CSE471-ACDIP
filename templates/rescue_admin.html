@@ -1,44 +1,195 @@
 {% from "_brandbar.html" import brandbar %}
 
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Manage Rescue Requests</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='brand_ui.css', v=3) }}">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rescue Operations | SURAKSHA</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='brand_ui.css', v=5) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='theme.css', v=3) }}">
+  <style>
+    :root { color-scheme: light; --ink:#18324a; --muted:#71839a; --line:#e0e8ee; --green:#11966c; --navy:#0d347f; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:#f4f7fa; color:var(--ink); font-family:Arial,sans-serif; }
+    .ops-shell { width:min(100% - 36px,1450px); margin:24px auto 56px; }
+    .ops-heading { display:flex; justify-content:space-between; align-items:flex-end; gap:20px; margin:0 0 22px; }
+    .ops-kicker { margin:0 0 7px; color:var(--green); font-size:11px; font-weight:800; letter-spacing:.14em; }
+    .ops-heading h1 { margin:0; color:#102b46; font-size:clamp(27px,3.4vw,38px); letter-spacing:-.04em; }
+    .ops-subtitle { margin:8px 0 0; color:var(--muted); font-size:14px; }
+    .queue-count { padding:10px 14px; border:1px solid #cfe5dc; border-radius:10px; background:#eaf7f1; color:#14674e; font-size:13px; font-weight:800; white-space:nowrap; }
+    .queue-summary { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-bottom:18px; }
+    .summary-tile { display:flex; align-items:center; gap:12px; min-height:75px; padding:13px 15px; border:1px solid var(--line); border-radius:12px; background:#fff; box-shadow:0 5px 16px #173b5608; }
+    .summary-dot { width:11px; height:36px; border-radius:8px; background:#7a8da0; }
+    .summary-dot.pending { background:#dcaa28; }.summary-dot.active { background:#3484c4; }.summary-dot.done { background:#29a36a; }
+    .summary-tile strong { display:block; font-size:21px; line-height:1.1; }.summary-tile span { display:block; margin-top:4px; color:var(--muted); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; }
+    .request-list { display:grid; gap:15px; }
+    .request-card { --priority:#74869a; --priority-bg:#edf1f4; overflow:hidden; border:1px solid var(--line); border-left:5px solid var(--priority); border-radius:14px; background:#fff; box-shadow:0 7px 22px #1937500b; }
+    .request-card.priority-critical { --priority:#c6383a; --priority-bg:#fde9e9; }
+    .request-card.priority-high { --priority:#d66d20; --priority-bg:#fff0df; }
+    .request-card.priority-medium { --priority:#bd8c10; --priority-bg:#fff6d9; }
+    .request-card.priority-low { --priority:#258254; --priority-bg:#e6f6ed; }
+    .request-top { display:flex; justify-content:space-between; align-items:flex-start; gap:18px; padding:18px 20px 14px; border-bottom:1px solid #edf1f4; }
+    .request-ref { margin:0; color:#18334d; font-size:17px; font-weight:850; letter-spacing:.015em; }
+    .request-date { margin:5px 0 0; color:var(--muted); font-size:11px; }
+    .badge-row { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:7px; }
+    .badge { display:inline-flex; align-items:center; gap:5px; padding:6px 9px; border-radius:7px; background:#eef2f6; color:#506477; font-size:10px; font-weight:850; letter-spacing:.045em; text-transform:uppercase; }
+    .priority-badge { background:var(--priority-bg); color:var(--priority); }
+    .status-pending { background:#fff5d9; color:#85620b; }.status-in_progress { background:#e5f1ff; color:#205992; }.status-resolved { background:#e4f7eb; color:#17663c; }.status-failed { background:#fde9e9; color:#a52a32; }
+    .request-content { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(300px,.85fr); gap:15px; padding:16px 20px 19px; }
+    .info-block { min-width:0; }
+    .info-label { display:block; margin:0 0 5px; color:#8291a0; font-size:10px; font-weight:850; letter-spacing:.1em; text-transform:uppercase; }
+    .request-location { margin:0 0 14px; color:#304b62; font-size:13px; line-height:1.5; }
+    .emergency-box { padding:13px 14px; border:1px solid #f0d9c6; border-radius:10px; background:#fff8f2; }
+    .emergency-box p { margin:0; color:#714622; font-size:14px; font-weight:700; line-height:1.5; }
+    .assessment-box { padding:14px; border:1px solid #d7e5f1; border-radius:11px; background:linear-gradient(135deg,#f2f8ff,#f2faf7); }
+    .assessment-head { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+    .assessment-head strong { color:#244969; font-size:12px; }
+    .score-number { color:#123d69; font-size:19px; font-weight:900; white-space:nowrap; }
+    .score-number small { color:#8493a1; font-size:11px; font-weight:700; }
+    .score-track { height:7px; overflow:hidden; margin:10px 0 12px; border-radius:9px; background:#dfe8ee; }
+    .score-track span { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,#25a876,#e8a62b,#c6383a); }
+    .reason-list { display:flex; flex-wrap:wrap; gap:6px; margin:0; padding:0; list-style:none; }
+    .reason-list li { padding:5px 8px; border:1px solid #dce8e9; border-radius:6px; background:#fff; color:#3b5b68; font-size:10px; font-weight:700; }
+    .no-reasons { margin:0; color:#7e8c99; font-size:11px; }
+    .signal-box { margin-top:12px; padding:12px 13px; border:1px solid #e4eaf0; border-radius:10px; background:#fafcfd; }
+    .signal-list { display:flex; flex-wrap:wrap; gap:6px; margin:0; padding:0; list-style:none; }
+    .signal-list li { padding:5px 7px; border-radius:6px; background:#edf2f6; color:#52677a; font-size:10px; }
+    .review-box { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:12px; padding:10px 12px; border:1px solid #d9ebe2; border-radius:9px; background:#f0faf5; }
+    .review-box span { color:#577368; font-size:11px; font-weight:700; }
+    .review-box strong { color:#16734e; font-size:12px; }
+    .review-box .unreviewed { color:#7c8790; }
+    .request-actions { display:grid; grid-template-columns:1fr 1fr auto; align-items:end; gap:10px; grid-column:1/-1; padding-top:14px; border-top:1px solid #edf1f4; }
+    .field label { display:block; margin-bottom:6px; color:#637689; font-size:10px; font-weight:850; letter-spacing:.06em; text-transform:uppercase; }
+    .field select { width:100%; min-height:40px; padding:8px 10px; border:1px solid #d5e0e8; border-radius:8px; background:#fff; color:#263f55; font:inherit; font-size:12px; }
+    .save-button { min-height:40px; padding:0 15px; border:0; border-radius:8px; background:var(--navy); color:#fff; font-size:12px; font-weight:800; cursor:pointer; }
+    .save-button:hover { background:#174999; }
+    .empty-state { padding:48px 20px; border:1px dashed #cbd8e1; border-radius:14px; background:#fff; text-align:center; }
+    .empty-state strong { color:#28455f; font-size:17px; }.empty-state p { margin:7px 0 0; color:var(--muted); font-size:13px; }
+    @media(max-width:760px) { .ops-shell{width:calc(100% - 24px);margin-top:18px}.queue-summary{grid-template-columns:repeat(2,1fr)}.request-content{grid-template-columns:1fr}.request-actions{grid-template-columns:1fr 1fr}.save-button{grid-column:1/-1}.ops-heading{align-items:flex-start;flex-direction:column} }
+    @media(max-width:480px) { .request-top{flex-direction:column}.badge-row{justify-content:flex-start}.request-actions{grid-template-columns:1fr}.save-button{grid-column:auto}.queue-summary{gap:8px}.summary-tile{padding:10px;min-height:65px} }
+    :root[data-theme="dark"] body { background:#111d27;color:#e2eaf0; }
+    :root[data-theme="dark"] .ops-heading h1,:root[data-theme="dark"] .request-ref { color:#e7eff5; }
+    :root[data-theme="dark"] .summary-tile,:root[data-theme="dark"] .request-card,:root[data-theme="dark"] .empty-state { background:#1b2833;border-color:#344653; }
+    :root[data-theme="dark"] .request-top,:root[data-theme="dark"] .request-actions { border-color:#344653; }
+    :root[data-theme="dark"] .request-location,:root[data-theme="dark"] .assessment-head strong { color:#c3d2dc; }
+    :root[data-theme="dark"] .emergency-box,:root[data-theme="dark"] .assessment-box,:root[data-theme="dark"] .signal-box,:root[data-theme="dark"] .review-box { background:#202f3b;border-color:#3a4d5c; }
+    :root[data-theme="dark"] .emergency-box p,:root[data-theme="dark"] .review-box span { color:#e2d0bd; }
+    :root[data-theme="dark"] .reason-list li,:root[data-theme="dark"] .field select { background:#192630;border-color:#415461;color:#e2eaf0; }
+    :root[data-theme="dark"] .signal-list li { background:#293a48;color:#d5e0e7; }
+    :root[data-theme="dark"] .badge { background:#293a48;color:#e2eaf0; }
+    :root[data-theme="dark"] .priority-critical .priority-badge { background:#542a32;color:#ffc2c8; }
+    :root[data-theme="dark"] .priority-high .priority-badge { background:#523820;color:#ffd2a0; }
+    :root[data-theme="dark"] .priority-medium .priority-badge { background:#514820;color:#ffec9a; }
+    :root[data-theme="dark"] .priority-low .priority-badge { background:#194533;color:#b6f0d1; }
+    :root[data-theme="dark"] .status-pending { background:#4b3a1d;color:#ffdda0; }
+    :root[data-theme="dark"] .status-in_progress { background:#233f58;color:#b9dcff; }
+    :root[data-theme="dark"] .status-resolved { background:#194533;color:#b6f0d1; }
+    :root[data-theme="dark"] .status-failed { background:#54232b;color:#ffb7bf; }
+  </style>
 </head>
 <body>
   {{ brandbar(url_for('dashboard'), 'Authorized staff workspace', url_for('dashboard')) }}
 
-    <h2>Manage Rescue Requests</h2>
+  <main class="ops-shell">
+    <header class="ops-heading">
+      <div>
+        <p class="ops-kicker">RESPONSE COORDINATION</p>
+        <h1>Rescue Requests</h1>
+        <p class="ops-subtitle">Review incoming situations, check suggested priority, and record staff decisions.</p>
+      </div>
+      <div class="queue-count">{{ requests_list|length }} total request{{ '' if requests_list|length == 1 else 's' }}</div>
+    </header>
 
-    {% for rescue in requests_list %}
-    <div style="border:1px solid #ccc; padding:15px; margin:15px 0;">
-        <h3>{{ rescue.reference_code }}</h3>
+    <section class="queue-summary" aria-label="Request status overview">
+      <div class="summary-tile"><i class="summary-dot pending"></i><div><strong>{{ requests_list|selectattr('request_status','equalto','PENDING')|list|length }}</strong><span>Pending</span></div></div>
+      <div class="summary-tile"><i class="summary-dot active"></i><div><strong>{{ requests_list|selectattr('request_status','equalto','IN_PROGRESS')|list|length }}</strong><span>In progress</span></div></div>
+      <div class="summary-tile"><i class="summary-dot done"></i><div><strong>{{ requests_list|selectattr('request_status','equalto','RESOLVED')|list|length }}</strong><span>Resolved</span></div></div>
+      <div class="summary-tile"><i class="summary-dot"></i><div><strong>{{ requests_list|selectattr('request_status','equalto','FAILED')|list|length }}</strong><span>Unable to reach</span></div></div>
+    </section>
 
-        <p><strong>Location:</strong> {{ rescue.location_text }}</p>
-        <p><strong>Emergency:</strong> {{ rescue.emergency_description }}</p>
-        <p><strong>Current status:</strong> {{ rescue.request_status }}</p>
+    <section class="request-list" aria-label="Rescue request queue">
+      {% for rescue in requests_list %}
+      {% set effective_priority = rescue.staff_priority_level or rescue.priority_level or 'LOW' %}
+      <article class="request-card priority-{{ effective_priority|lower }}">
+        <header class="request-top">
+          <div>
+            <h2 class="request-ref">{{ rescue.reference_code }}</h2>
+            <p class="request-date">Submitted {{ rescue.submitted_at.strftime('%d %b %Y · %I:%M %p') if rescue.submitted_at else 'Date unavailable' }}</p>
+          </div>
+          <div class="badge-row">
+            <span class="badge priority-badge">{{ effective_priority|title }} priority</span>
+            <span class="badge status-{{ rescue.request_status|lower }}">{{ rescue.request_status.replace('_',' ')|title }}</span>
+          </div>
+        </header>
 
-        <form method="POST" action="{{ url_for('admin_rescue_requests') }}">
-            <input type="hidden" name="reference_code"
-                   value="{{ rescue.reference_code }}">
+        <div class="request-content">
+          <section class="info-block">
+            <span class="info-label">Emergency location</span>
+            <p class="request-location">{{ rescue.location_text }}</p>
+            <div class="emergency-box">
+              <span class="info-label">Reported emergency</span>
+              <p>{{ rescue.emergency_description }}</p>
+            </div>
+            <div class="signal-box">
+              <span class="info-label">People &amp; safety details</span>
+              <ul class="signal-list">
+                <li>{{ rescue.people_affected or 'Not provided' }} people affected</li>
+                {% if rescue.danger_details %}
+                  {% for signal in rescue.danger_details.split(';')|unique %}<li>{{ signal|trim }}</li>{% endfor %}
+                {% else %}<li>Assessment details not provided</li>{% endif %}
+              </ul>
+            </div>
+          </section>
 
-            <label>Update status:</label>
+          <section class="info-block">
+            <div class="assessment-box">
+              <div class="assessment-head">
+                <strong>Suggested assessment</strong>
+                <span class="score-number">{{ rescue.assessment_score if rescue.assessment_score is not none else '—' }}<small>/100</small></span>
+              </div>
+              <div class="score-track" role="img" aria-label="Assessment score {{ rescue.assessment_score or 0 }} out of 100"><span style="width:{{ rescue.assessment_score or 0 }}%"></span></div>
+              <span class="info-label">Factors contributing to priority</span>
+              {% if rescue.assessment_reasons %}
+              <ul class="reason-list">
+                {% for reason in rescue.assessment_reasons.split(';') %}<li>{{ reason|trim }}</li>{% endfor %}
+              </ul>
+              {% else %}<p class="no-reasons">No assessment factors recorded for this request.</p>{% endif %}
+            </div>
+            <div class="review-box">
+              <span>Staff final priority</span>
+              <strong class="{{ 'unreviewed' if not rescue.staff_priority_level else '' }}">{{ rescue.staff_priority_level|title if rescue.staff_priority_level else 'Not reviewed' }}</strong>
+            </div>
+          </section>
 
-            <select name="request_status" required>
-                <option value="PENDING">Pending</option>
-                <option value="IN_PROGRESS">In Progress</option>
-                <option value="FAILED">Failed</option>
-                <option value="RESOLVED">Resolved</option>
-            </select>
-
-            <button type="submit">Update Status</button>
-        </form>
-    </div>
-    {% else %}
-    <p>No rescue requests found.</p>
-    {% endfor %}
+          <form class="request-actions" method="POST" action="{{ url_for('admin_rescue_requests') }}">
+            <input type="hidden" name="reference_code" value="{{ rescue.reference_code }}">
+            <div class="field">
+              <label for="status-{{ loop.index }}">Request status</label>
+              <select id="status-{{ loop.index }}" name="request_status" required>
+                {% for status, label in [('PENDING','Pending'),('IN_PROGRESS','In progress'),('FAILED','Unable to reach'),('RESOLVED','Resolved')] %}
+                <option value="{{ status }}" {% if rescue.request_status == status %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="field">
+              <label for="priority-{{ loop.index }}">Staff final priority</label>
+              <select id="priority-{{ loop.index }}" name="staff_priority_level">
+                <option value="" {% if not rescue.staff_priority_level %}selected{% endif %}>Keep current decision</option>
+                {% for level in ['CRITICAL','HIGH','MEDIUM','LOW'] %}
+                <option value="{{ level }}" {% if rescue.staff_priority_level == level %}selected{% endif %}>{{ level|title }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <button class="save-button" type="submit">Save review</button>
+          </form>
+        </div>
+      </article>
+      {% else %}
+      <div class="empty-state"><strong>No rescue requests yet</strong><p>New requests will appear here for staff review.</p></div>
+      {% endfor %}
+    </section>
+  </main>
+  <script src="{{ url_for('static', filename='theme.js', v=4) }}" data-authenticated="true" data-logout-url="{{ url_for('logout') }}" data-account-role="{{ session.get('user_role', 'admin') }}"></script>
 </body>
 </html>

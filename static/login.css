@@ -103,6 +103,7 @@ form>label{display:block;margin:17px 0 8px;font-size:14px;font-weight:600;color:
 .role-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 20px}
 .role-choice{min-width:0;min-height:104px;display:flex;align-items:center;flex-direction:column;justify-content:center;padding:9px 4px;border:1px solid #e1e7ed;border-radius:8px;background:#fff;color:#17324e;font:inherit;text-align:center;cursor:pointer;transition:border-color .16s,background .16s,box-shadow .16s}
 .role-choice:hover{border-color:#a7cfc1}
+.role-choice:active{transform:translateY(1px)}
 .role-choice.selected{border-color:#159b70;background:#eff9f5;box-shadow:0 0 0 1px #159b7022}
 .role-choice:focus-visible{outline:3px solid #1765c455;outline-offset:2px}
 .role-choice .role-symbol{height:25px;margin-bottom:5px;font-size:18px}
@@ -257,3 +258,4 @@ body.button-dashboard-page{display:block;padding:16px 24px;background:linear-gra
 .alert-filter-clear{align-self:center;color:#176b68;font-size:11px;font-weight:700;text-decoration:none;white-space:nowrap}
 .alert-result-count{margin:0 0 12px;color:#71839a;font-size:10px}
 @media(max-width:760px){.alert-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.alert-search-field{grid-column:1/-1}.alert-filter-submit{width:100%}}
+.account-role{display:inline-flex;align-items:center;padding:6px 10px;border:1px solid #a8d6c6;border-radius:999px;background:#eff9f5;color:#087653;font-size:11px;font-weight:800;white-space:nowrap}

@@ -1,15 +1,17 @@
 """Module 2: Volunteer application, approval, notification and volunteer access."""
-import base64, json, os, secrets, uuid
+import base64, json, os, secrets
+from datetime import datetime
+from html import escape
 
 import click
 from email.message import EmailMessage
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy import select, update
 
 from flask import Blueprint, current_app, flash, redirect, render_template, request, session, send_from_directory, url_for
-from itsdangerous import BadData, URLSafeTimedSerializer
-from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.utils import secure_filename
 
 from damage import Area, Report, Col, Str, Time, check_csrf, current_staff, fk, now, pk, staff_only
@@ -22,20 +24,24 @@ bp.before_request(check_csrf)
 class Application(db.Model):
     __tablename__ = "volunteer_applications"
     id = pk()
+    applicant_user_id = fk("users.id")
     reference_code = Col(Str(30), unique=True, nullable=False)
     full_name, email, phone = Col(Str(150)), Col(Str(255)), Col(Str(30))
     address_text, area_id = Col(db.Text), fk("administrative_areas.id")
+    area = db.relationship(Area, foreign_keys=[area_id])
     relevant_skills, areas_of_interest = Col(db.Text), Col(db.Text)
     identification_type = Col(Str(30))
     identification_pdf = Col(Str(255))
     profile_photo = Col(Str(255))
     application_status = Col(Str(20), default="PENDING", nullable=False)
+    volunteer_id = Col(Str(32), nullable=True, unique=True)
     reviewer_notes = Col(db.Text)
     reviewed_by, reviewed_at = fk("staff_users.id"), Col(Time)
     submitted_at, updated_at = Col(Time, default=now), Col(Time, default=now, onupdate=now)
 
 
 class Account(db.Model):
+    """Legacy volunteer credentials retained for existing database records."""
     __tablename__ = "volunteer_accounts"
     id = pk()
     application_id = fk("volunteer_applications.id", unique=True, nullable=False)
@@ -52,14 +58,11 @@ class Notification(db.Model):
     channel, notification_type = Col(Str(20), nullable=False), Col(Str(80), nullable=False)
     subject, message_body = Col(Str(200)), Col(db.Text, nullable=False)
     delivery_status, provider_message_id = Col(Str(20), default="PENDING"), Col(Str(150))
+    delivery_error = Col(db.Text)
     sent_at, created_at = Col(Time), Col(Time, default=now)
 
 
-def signer():
-    return URLSafeTimedSerializer(current_app.secret_key, salt="volunteer-password")
-
-
-def gmail_send(to, subject, body):
+def gmail_send(to, subject, body, html_body=None):
     """Send through the Gmail API. Returns (status, message_id, detail)."""
     keys = [os.getenv(f"GMAIL_{k}") for k in ("CLIENT_ID", "CLIENT_SECRET", "REFRESH_TOKEN")]
     if not all(keys):
@@ -71,7 +74,12 @@ def gmail_send(to, subject, body):
             token = json.load(res)["access_token"]
         mail = EmailMessage()
         mail["To"], mail["Subject"] = to, subject
+        sender = os.getenv("GMAIL_SENDER_EMAIL", "").strip()
+        if sender:
+            mail["From"] = sender
         mail.set_content(body)
+        if html_body:
+            mail.add_alternative(html_body, subtype="html")
         payload = json.dumps({"raw": base64.urlsafe_b64encode(mail.as_bytes()).decode()}).encode()
         req = Request("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", payload,
                       {"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
@@ -83,19 +91,33 @@ def gmail_send(to, subject, body):
         return "FAILED", None, f"{type(err).__name__}: {err}"
 
 
+def _assign_volunteer_id(item):
+    """Assign one database-unique ID; retry the vanishingly rare collision."""
+    if item.volunteer_id:
+        return item.volunteer_id
+    year = datetime.now().year
+    for _ in range(8):
+        candidate = f"SUR-VOL-{year}-{secrets.token_hex(4).upper()}"
+        if Application.query.filter_by(volunteer_id=candidate).first():
+            continue
+        try:
+            # The caller has already flushed the approval state. Isolate the
+            # candidate insert so a unique collision can be retried safely.
+            with db.session.begin_nested():
+                item.volunteer_id = candidate
+                db.session.flush([item])
+            return candidate
+        except IntegrityError:
+            item.volunteer_id = None
+    raise RuntimeError("Could not allocate a unique volunteer ID after several attempts.")
+
+
 @bp.cli.command("gmail-test")
 @click.argument("to")
 def gmail_test(to):
     """Send a test email: python -m flask --app app volunteer gmail-test you@gmail.com"""
     status, _, detail = gmail_send(to, "SURAKSHA test email", "The Gmail API is working.")
     click.echo(f"{status} {detail}")
-
-
-@bp.before_app_request
-def block_self_registration():
-    if request.endpoint == "register" and request.form.get("role") == "volunteer":
-        flash("Volunteers need approval. Please send an application.")
-        return redirect(url_for("volunteer.apply"))
 
 
 @bp.route("/volunteer/apply", methods=["GET", "POST"])
@@ -126,6 +148,7 @@ def apply():
             id_name = _save_private_upload(id_pdf, "identification")
             photo_name = _save_private_upload(photo, "photo")
             item = Application(reference_code=f"VOL-{secrets.token_hex(5).upper()}", area_id=area.id,
+                               applicant_user_id=session.get("user_id"),
                                **{k: f[k] for k in limits if k != "email"}, email=email,
                                identification_type=id_type, identification_pdf=id_name,
                                profile_photo=photo_name)
@@ -155,8 +178,103 @@ def apply():
             flash(f"Application sent. Status: Pending. Reference: {item.reference_code}")
             if status != "SENT":
                 flash(f"Confirmation email was not sent ({detail}). Keep your reference ID.")
+            if session.get("user_id"):
+                return redirect(url_for("volunteer.my_application"))
             return redirect(url_for("volunteer.apply"))
-    return render_template("volunteer/apply.html", areas=areas, error=error)
+    return render_template("volunteer/apply.html", areas=areas, error=error,
+                           can_view_application=bool(session.get("user_id")))
+
+
+@bp.route("/volunteer/my-application")
+def my_application():
+    user_id = session.get("user_id")
+    if not user_id:
+        flash("Sign in to view your volunteer application.")
+        return redirect(url_for("login"))
+    item = Application.query.filter_by(applicant_user_id=user_id).order_by(
+        Application.submitted_at.desc()
+    ).first()
+    return render_template("volunteer/my_application.html", application=item)
+
+
+@bp.route("/volunteer/my-application/edit", methods=["GET", "POST"])
+def edit_my_application():
+    user_id = session.get("user_id")
+    if not user_id:
+        flash("Sign in to edit your volunteer application.")
+        return redirect(url_for("login"))
+    item = Application.query.filter_by(applicant_user_id=user_id).order_by(
+        Application.submitted_at.desc()
+    ).first()
+    if not item:
+        flash("No volunteer application is linked to this account.")
+        return redirect(url_for("volunteer.apply"))
+    if item.application_status not in {"PENDING", "APPROVED"}:
+        flash("This application can no longer be edited.")
+        return redirect(url_for("volunteer.my_application"))
+
+    areas = Area.query.filter_by(is_active=True).order_by(Area.area_name).all()
+    error = None
+    if request.method == "POST":
+        values = {key: request.form.get(key, "").strip() for key in (
+            "full_name", "email", "phone", "address_text", "area_id",
+            "relevant_skills", "areas_of_interest", "identification_type",
+        )}
+        values["email"] = values["email"].lower()
+        limits = {
+            "full_name": 150, "email": 255, "phone": 30,
+            "address_text": 500, "relevant_skills": 1000,
+            "areas_of_interest": 1000,
+        }
+        area = next((a for a in areas if str(a.id) == values["area_id"]), None)
+        new_pdf = request.files.get("identification_pdf")
+        new_photo = request.files.get("profile_photo")
+        has_pdf = bool(new_pdf and new_pdf.filename)
+        has_photo = bool(new_photo and new_photo.filename)
+        users = db.metadata.tables.get("users")
+
+        if (any(not values.get(key) or len(values[key]) > limit
+                for key, limit in limits.items()) or not area
+                or "@" not in values["email"]
+                or values["identification_type"] not in {"passport", "nid", "birth_certificate"}):
+            error = "Check the required fields and enter valid information."
+        elif Application.query.filter(
+            Application.id != item.id,
+            Application.email == values["email"],
+            Application.application_status != "REJECTED",
+        ).first():
+            error = "Another active volunteer application already uses this email."
+        elif users is None or db.session.execute(select(users.c.id).where(
+            users.c.email == values["email"], users.c.id != user_id
+        )).first():
+            error = "Another account already uses this email address."
+        elif has_pdf and not _valid_upload(new_pdf, {"pdf"}, b"%PDF-"):
+            error = "Identification document must be a PDF file (maximum 5 MB)."
+        elif has_photo and not _valid_image(new_photo):
+            error = "Photo must be JPG, PNG, or WebP (maximum 5 MB)."
+        else:
+            item.full_name = values["full_name"]
+            item.email = values["email"]
+            item.phone = values["phone"]
+            item.address_text = values["address_text"]
+            item.area_id = area.id
+            item.relevant_skills = values["relevant_skills"]
+            item.areas_of_interest = values["areas_of_interest"]
+            item.identification_type = values["identification_type"]
+            if has_pdf:
+                item.identification_pdf = _save_private_upload(new_pdf, "identification")
+            if has_photo:
+                item.profile_photo = _save_private_upload(new_photo, "photo")
+            db.session.execute(update(users).where(users.c.id == user_id).values(
+                name=values["full_name"], email=values["email"], phone=values["phone"],
+            ))
+            session["user_name"] = values["full_name"]
+            db.session.commit()
+            flash("Your volunteer application information has been updated.")
+            return redirect(url_for("volunteer.my_application"))
+
+    return render_template("volunteer/edit_application.html", application=item,
+                           areas=areas, error=error)
 
 
 def _upload_bytes(upload):
@@ -223,8 +341,17 @@ def staff_list():
     ).group_by(Application.application_status):
         counts[application_status] = count
     counts["ALL"] = sum(counts.values())
+    latest_emails = {}
+    for item in items:
+        latest_emails[item.id] = (
+            Notification.query
+            .filter_by(volunteer_application_id=item.id)
+            .order_by(Notification.created_at.desc())
+            .first()
+        )
     return render_template("volunteer/staff.html", items=items, status=status,
-                           counts=counts, areas={a.id: a.area_name for a in Area.query})
+                           counts=counts, areas={a.id: a.area_name for a in Area.query},
+                           latest_emails=latest_emails)
 
 
 @bp.route("/staff/volunteers/<uuid:app_id>", methods=["POST"])
@@ -239,87 +366,89 @@ def decide(app_id):
     if not resend:
         item.application_status, item.reviewed_by, item.reviewed_at = decision, current_staff().id, now()
         item.reviewer_notes = request.form.get("note", "").strip()[:1000]
-    body = f"Dear {item.full_name},\n\nYour volunteer application {item.reference_code} was {item.application_status.lower()}."
-    link = None
+        if decision == "APPROVED":
+            _assign_volunteer_id(item)
+        # Persist the decision and stable Volunteer ID before contacting Gmail.
+        db.session.commit()
+    else:
+        if not item.volunteer_id:
+            db.session.flush()
+            _assign_volunteer_id(item)
+        db.session.commit()
+
+    body = (
+        f"Dear {item.full_name},\n\n"
+        f"Your volunteer application {item.reference_code} was {item.application_status.lower()}."
+    )
     if item.application_status == "APPROVED":
-        account = Account.query.filter_by(application_id=item.id).first()
-        if not account:
-            account = Account(application_id=item.id,
-                              password_hash=generate_password_hash(secrets.token_urlsafe(32)))
-            db.session.add(account)
-        path = url_for("volunteer.set_password",
-                       token=signer().dumps([str(item.id), account.password_hash[-16:]]))
-        base = os.getenv("BASE_URL", "").rstrip("/")
-        link = base + path if base else request.host_url.rstrip("/") + path
-        body += f"\n\nSet your password within 3 days:\n{link}"
-    subject = "SURAKSHA volunteer application"
-    status, message_id, detail = gmail_send(item.email, subject, body)
-    # The password link is a secret, so it is not stored in the log.
+        body = (
+            f"Dear {item.full_name},\n\n"
+            "Congratulations! Your SURAKSHA volunteer application has been approved.\n\n"
+            f"Your Volunteer ID: {item.volunteer_id}\n\n"
+            "To create your volunteer account, choose Volunteer on the Register page and enter "
+            "this ID together with the same email address used for your application. "
+            "You will set your password during registration. Please keep this ID safe."
+        )
+    subject = (
+        "SURAKSHA Volunteer Registration Approved"
+        if item.application_status == "APPROVED"
+        else "SURAKSHA Volunteer Application Update"
+    )
+    html_body = None
+    if item.application_status == "APPROVED":
+        html_body = (
+            f"<p>Dear {escape(item.full_name)},</p>"
+            "<p>Congratulations! Your SURAKSHA volunteer application has been approved.</p>"
+            f"<p><strong>Your Volunteer ID: {escape(item.volunteer_id or '')}</strong></p>"
+            "<p>To create your volunteer account, choose Volunteer on the Register page and enter this ID "
+            "with the same email address used for your application. Set your password during registration.</p>"
+            "<p>Please keep this ID safe.</p>"
+            "<p>Thank you for supporting a safer Bangladesh.</p><p>SURAKSHA Team</p>"
+        )
+    status, message_id, detail = gmail_send(item.email, subject, body, html_body=html_body)
     db.session.add(Notification(
         volunteer_application_id=item.id, recipient_name=item.full_name, recipient_email=item.email,
         channel="EMAIL", notification_type=f"VOLUNTEER_{item.application_status}", subject=subject,
-        message_body=body.replace(link, "[password link]") if link else body,
-        delivery_status=status, provider_message_id=message_id, sent_at=now() if status == "SENT" else None))
+        message_body=body,
+        delivery_status=status, provider_message_id=message_id,
+        delivery_error=detail or None, sent_at=now() if status == "SENT" else None))
     db.session.commit()
     flash(f"{item.full_name}: {item.application_status.title()}. Email status: {status.title()}.")
     if status != "SENT":
-        flash(f"Email was not sent ({detail}) Tell {item.email} yourself. {link or ''}")
+        flash(f"Email was not sent ({detail}). Use Retry approval email after Gmail is available.")
     return redirect(url_for("volunteer.staff_list", status=item.application_status))
-
-
-@bp.route("/volunteer/password/<token>", methods=["GET", "POST"])
-def set_password(token):
-    try:
-        app_id, stamp = signer().loads(token, max_age=3 * 86400)
-        account = Account.query.filter_by(application_id=uuid.UUID(app_id)).first()
-    except (BadData, ValueError):
-        account = None
-    if not account or account.password_hash[-16:] != stamp:
-        flash("This link has expired or was already used. Ask staff for a new one.")
-        return redirect(url_for("volunteer.login"))
-    if request.method == "POST":
-        password = request.form.get("password", "")
-        if len(password) >= 8:
-            account.password_hash = generate_password_hash(password)
-            db.session.commit()
-            flash("Password saved. You can sign in now.")
-            return redirect(url_for("volunteer.login"))
-        flash("Use at least 8 characters.")
-    return render_template("volunteer/login.html", setting=True)
-
-
-def approved(email=None, account_id=None):
-    query = db.session.query(Account, Application).join(
-        Application, Account.application_id == Application.id).filter(
-        Account.is_active.is_(True), Application.application_status == "APPROVED")
-    return query.filter(Application.email == email if email else Account.id == account_id).first()
 
 
 @bp.route("/volunteer/login", methods=["GET", "POST"])
 def login():
-    if request.method == "POST":
-        row = approved(email=request.form.get("email", "").strip().lower())
-        if row and check_password_hash(row[0].password_hash, request.form.get("password", "")):
-            session.clear()
-            session["volunteer_id"] = str(row[0].id)
-            row[0].last_login_at = now()
-            db.session.commit()
-            return redirect(url_for("volunteer.home"))
-        flash("Wrong email or password, or the application is not approved.")
-    return render_template("volunteer/login.html", setting=False)
+    flash("Volunteer sign-in now uses your registered email and password.")
+    return redirect(url_for("login", role="volunteer"))
 
 
 @bp.route("/volunteer")
 def home():
-    vid = session.get("volunteer_id")
-    row = approved(account_id=uuid.UUID(vid)) if vid else None
-    if not row:
-        return redirect(url_for("volunteer.login"))
-    reports = Report.query.filter_by(area_id=row[1].area_id, report_status="VERIFIED")
-    return render_template("volunteer/home.html", me=row[1], reports=reports)
+    if not session.get("user_id") or session.get("user_role") != "volunteer":
+        return redirect(url_for("login"))
+    users = db.metadata.tables.get("users")
+    user = (
+        db.session.execute(select(users).where(users.c.id == session["user_id"]))
+        .mappings().first()
+        if users is not None else None
+    )
+    item = Application.query.filter_by(
+        email=user["email"] if user else None,
+        volunteer_id=user["volunteer_id"] if user else None,
+        application_status="APPROVED",
+    ).first()
+    if not user or not item:
+        session.clear()
+        flash("No approved volunteer application is linked to this account.")
+        return redirect(url_for("login"))
+    reports = Report.query.filter_by(area_id=item.area_id, report_status="VERIFIED")
+    return render_template("volunteer/home.html", me=item, user_name=user["name"], reports=reports)
 
 
 @bp.route("/volunteer/logout", methods=["POST"])
 def logout():
     session.clear()
-    return redirect(url_for("volunteer.login"))
+    return redirect(url_for("login"))

@@ -17,7 +17,10 @@
     <span class="badge {{ 'text-bg-warning' if a.application_status == 'PENDING' else 'text-bg-success' if a.application_status == 'APPROVED' else 'text-bg-danger' if a.application_status == 'REJECTED' else 'text-bg-secondary' }}">{{ a.application_status|title }}</span>
   </div>
   <p>{{ a.email }}, {{ a.phone }}<br>{{ a.address_text }}, {{ areas.get(a.area_id, '') }}<br>Skills: {{ a.relevant_skills }}<br>Interests: {{ a.areas_of_interest }}</p>
+  {% if a.application_status == 'APPROVED' %}<p><strong>Volunteer ID:</strong> {{ a.volunteer_id or 'Not assigned' }}</p>{% endif %}
   <p>Identification: {{ (a.identification_type or 'Not provided')|replace('_', ' ')|title }}{% if a.identification_pdf %} · <a href="{{ url_for('volunteer.private_file', app_id=a.id, kind='identification') }}">View private PDF</a>{% endif %}{% if a.profile_photo %} · <a href="{{ url_for('volunteer.private_file', app_id=a.id, kind='photo') }}">View photo</a>{% endif %}</p>
+  {% set mail = latest_emails.get(a.id) %}
+  {% if mail %}<p><strong>Approval email:</strong> {{ mail.delivery_status|title }}{% if mail.delivery_error %}<br><small>{{ mail.delivery_error }}</small>{% endif %}</p>{% elif a.application_status == 'APPROVED' %}<p><strong>Approval email:</strong> No email attempt recorded</p>{% endif %}
   {% if a.application_status == 'PENDING' or a.application_status == 'APPROVED' %}
   <form method="post" action="{{ url_for('volunteer.decide', app_id=a.id) }}">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
@@ -26,7 +29,7 @@
       <button class="btn btn-primary" name="decision" value="APPROVED">Approve</button>
       <button class="btn btn-outline-danger" name="decision" value="REJECTED">Reject</button>
     {% else %}
-      <button class="btn btn-outline-secondary" name="decision" value="RESEND">Send new password link</button>
+      {% if not mail or mail.delivery_status != 'SENT' %}<button class="btn btn-outline-secondary" name="decision" value="RESEND">Retry approval email</button>{% endif %}
     {% endif %}
   </form>
   {% endif %}
