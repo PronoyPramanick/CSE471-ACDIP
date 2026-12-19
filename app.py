@@ -61,8 +61,10 @@ migrate = Migrate(app, db)
 
 # Shelter Locator + Shelter Facilities Information
 from shelters import Shelter, shelters_bp  # noqa: E402
+from capacity import capacity_bp  # noqa: E402
 
 app.register_blueprint(shelters_bp)
+app.register_blueprint(capacity_bp)
 
 # Relief Resource Inventory (see inventory.py)
 from inventory import inventory_bp  # noqa: E402

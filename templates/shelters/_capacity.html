@@ -1,0 +1,15 @@
+{% set c = capacity_view(s) %}
+<div class="sh-capacity">
+  {% if c.state == 'unconfirmed' %}
+    <div class="sh-stale">Places remaining: not yet confirmed by staff. Planned capacity: {{ c.total }}.</div>
+  {% else %}
+    <p class="sh-cap-line"><strong>{{ c.remaining }}</strong> of {{ c.total }} places remaining{% if c.full %} (full when last updated){% endif %}</p>
+    <div class="sh-cap-bar{{ ' full' if c.full }}" role="img" aria-label="{{ c.occupied }} of {{ c.total }} places occupied"><span style="width:{{ c.percent }}%"></span></div>
+    {% if c.state == 'stale' %}
+      <div class="sh-stale">Capacity last updated {{ c.updated_at|shelter_dt }}. May be out of date.</div>
+    {% else %}
+      <div class="sh-verified">Capacity updated {{ c.updated_at|shelter_dt }}</div>
+    {% endif %}
+  {% endif %}
+  <p class="sh-muted">An estimate from the last staff update. It does not guarantee a place on arrival.</p>
+</div>

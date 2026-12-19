@@ -1,0 +1,20 @@
+{% extends "shelters/base.html" %}
+{% block title %}Shelter capacity{% endblock %}
+{% block eyebrow %}STAFF TOOLS{% endblock %}
+{% block heading %}Shelter capacity{% endblock %}
+{% block intro %}<p>Update total capacity and current occupancy. Remaining places are calculated automatically.</p>{% endblock %}
+{% block content %}
+<div class="sh-card"><strong>All shelters:</strong> {{ totals.remaining }} places remaining of {{ totals.total }} ({{ totals.occupied }} occupied)</div>
+<div class="sh-card"><div class="sh-table-wrap"><table class="sh-table">
+  <thead><tr><th>Shelter</th><th>District</th><th>Total</th><th>Occupied</th><th>Remaining</th><th>Last updated</th><th></th></tr></thead>
+  <tbody>
+  {% for s in shelters %}{% set c = capacity_view(s) %}
+    <tr>
+      <td>{{ s.shelter_name }}</td><td>{{ s.area.area_name if s.area else '-' }}</td>
+      <td>{{ c.total }}</td><td>{{ c.occupied }}</td><td>{{ c.remaining }}</td>
+      <td>{% if c.updated_at %}{{ c.updated_at|shelter_dt }}{% if c.state == 'stale' %}<span class="sh-note">Needs update</span>{% endif %}{% else %}<span class="sh-note">Never updated</span>{% endif %}</td>
+      <td><a class="sh-btn small" href="{{ url_for('capacity.staff_update', shelter_id=s.id) }}">Update</a></td>
+    </tr>
+  {% else %}<tr><td colspan="7">No shelters yet.</td></tr>{% endfor %}
+  </tbody></table></div></div>
+{% endblock %}
