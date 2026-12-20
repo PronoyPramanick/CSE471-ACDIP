@@ -72,11 +72,12 @@
       .rescue-card h1 { font-size:27px; }
     }
   </style>
-  <link rel="stylesheet" href="{{ url_for('static', filename='brand_ui.css', v=3) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='brand_ui.css', v=5) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='theme.css', v=3) }}">
 </head>
 <body class="rescue-page">
   <main class="rescue-card">
-    <a class="brand rescue-brand" href="{{ url_for('login') }}">
+    <a class="brand rescue-brand" aria-label="সুরক্ষা হোম" href="{{ url_for('login') }}">
       <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 64 72" fill="none"><path d="M32 3 58 13v22c0 16-10 27-26 34C16 62 6 51 6 35V13L32 3Z"/><path d="M17 35h30M22 31l10-11 10 11M25 48c5-5 9 5 14 0s8 1 10 1"/><path d="M32 24v9"/></svg></span>
       <span><strong>SURAKSHA</strong><small>Disaster Management System</small></span>
     </a>
@@ -123,6 +124,21 @@
         </div>
     </div>
 
+    <div class="rescue-grid">
+        <div><label for="injured">Is anyone injured?</label>
+            <select id="injured" name="injured"><option value="no" {% if assessment.injured == 'no' %}selected{% endif %}>No</option><option value="yes" {% if assessment.injured == 'yes' %}selected{% endif %}>Yes</option></select></div>
+        <div><label for="trapped">Is anyone trapped or unable to evacuate?</label>
+            <select id="trapped" name="trapped"><option value="no" {% if assessment.trapped == 'no' %}selected{% endif %}>No</option><option value="yes" {% if assessment.trapped == 'yes' %}selected{% endif %}>Yes</option></select></div>
+    </div>
+    <label for="immediate_threat">Is there an immediate threat to life?</label>
+    <select id="immediate_threat" name="immediate_threat"><option value="no" {% if assessment.immediate_threat == 'no' %}selected{% endif %}>No</option><option value="yes" {% if assessment.immediate_threat == 'yes' %}selected{% endif %}>Yes</option></select>
+    <div class="rescue-grid">
+      <div><label for="vulnerable">Are children, older adults, or people with disabilities at risk?</label><select id="vulnerable" name="vulnerable"><option value="no" {% if assessment.vulnerable == 'no' %}selected{% endif %}>No</option><option value="yes" {% if assessment.vulnerable == 'yes' %}selected{% endif %}>Yes</option></select></div>
+      <div><label for="medical_needed">Is medical assistance needed?</label><select id="medical_needed" name="medical_needed"><option value="no" {% if assessment.medical_needed == 'no' %}selected{% endif %}>No</option><option value="yes" {% if assessment.medical_needed == 'yes' %}selected{% endif %}>Yes</option></select></div>
+      <div><label for="worsening">Is the situation getting worse?</label><select id="worsening" name="worsening"><option value="no" {% if assessment.worsening == 'no' %}selected{% endif %}>No</option><option value="yes" {% if assessment.worsening == 'yes' %}selected{% endif %}>Yes</option></select></div>
+      <div><label for="water_rising">Is flood water rising quickly?</label><select id="water_rising" name="water_rising"><option value="no" {% if assessment.water_rising == 'no' %}selected{% endif %}>No</option><option value="yes" {% if assessment.water_rising == 'yes' %}selected{% endif %}>Yes</option></select></div>
+    </div>
+
     <label for="contact_email">Email address</label>
     <input id="contact_email" name="contact_email"
            type="email" maxlength="255">
@@ -143,29 +159,29 @@
     <label for="disaster_type">Type of emergency *</label>
     <select id="disaster_type" name="disaster_type" required>
         <option value="">Select emergency type</option>
-        <option value="Flood">Flood</option>
-        <option value="Fire">Fire</option>
-        <option value="Earthquake">Earthquake</option>
-        <option value="Cyclone">Cyclone</option>
-        <option value="Landslide">Landslide</option>
-        <option value="Building Collapse">Building Collapse</option>
-        <option value="Other">Other</option>
+        <option value="Flood" {% if assessment.disaster_type == 'Flood' %}selected{% endif %}>Flood</option>
+        <option value="Fire" {% if assessment.disaster_type == 'Fire' %}selected{% endif %}>Fire</option>
+        <option value="Earthquake" {% if assessment.disaster_type == 'Earthquake' %}selected{% endif %}>Earthquake</option>
+        <option value="Cyclone" {% if assessment.disaster_type == 'Cyclone' %}selected{% endif %}>Cyclone</option>
+        <option value="Other" {% if assessment.disaster_type == 'Other' %}selected{% endif %}>Other</option>
+        <option value="Landslide" {% if assessment.disaster_type == 'Landslide' %}selected{% endif %}>Landslide</option>
+        <option value="Building Collapse" {% if assessment.disaster_type == 'Building Collapse' %}selected{% endif %}>Building Collapse</option>
     </select>
 
     <div class="rescue-grid">
         <div>
             <label for="people_count">Number of people affected *</label>
             <input id="people_count" name="people_count"
-                   type="number" min="1" max="10000" required>
+                   type="number" min="1" max="10000" value="{{ assessment.people_count }}" required>
         </div>
         <div>
             <label for="danger_level">Current danger level *</label>
             <select id="danger_level" name="danger_level" required>
                 <option value="">Select danger level</option>
-                <option value="Low">Low</option>
-                <option value="Medium">Medium</option>
-                <option value="High">High</option>
-                <option value="Critical">Critical</option>
+                <option value="Low" {% if assessment.danger_level == 'Low' %}selected{% endif %}>Low</option>
+                <option value="Medium" {% if assessment.danger_level == 'Medium' %}selected{% endif %}>Medium</option>
+                <option value="High" {% if assessment.danger_level == 'High' %}selected{% endif %}>High</option>
+                <option value="Critical" {% if assessment.danger_level == 'Critical' %}selected{% endif %}>Critical</option>
             </select>
         </div>
     </div>
@@ -189,5 +205,6 @@
 {% endif %}
 
   </main>
+  <script src="{{ url_for('static', filename='theme.js', v=4) }}" data-authenticated="{{ 'true' if session.get('user_id') else 'false' }}" data-logout-url="{{ url_for('logout') }}" data-account-role="{{ session.get('user_role', 'citizen') }}"></script>
 </body>
 </html>

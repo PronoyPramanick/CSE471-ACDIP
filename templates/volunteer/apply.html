@@ -3,6 +3,7 @@
 {% block body %}
 <h1 class="h3">Volunteer application</h1>
 <p class="text-secondary">Submit your details for staff review. Uploaded documents are private and visible only to authorized staff.</p>
+{% if can_view_application %}<p><a class="btn btn-outline-primary mb-3" href="{{ url_for('volunteer.my_application') }}">View my application information</a></p>{% endif %}
 {% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
 <form method="post" enctype="multipart/form-data" class="panel row g-3">
   <input type="hidden" name="csrf" value="{{ csrf_token() }}">

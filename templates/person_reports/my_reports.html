@@ -6,8 +6,8 @@
   <title>My person reports | SURAKSHA</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='login.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='person_reports.css', v=6) }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='theme.css', v=2) }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='brand_ui.css', v=3) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='theme.css', v=3) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='brand_ui.css', v=5) }}">
 </head>
 <body class="dashboard-page">
   {{ brandbar(url_for('dashboard'), 'Citizen account', url_for('dashboard')) }}
@@ -38,5 +38,5 @@
       <section class="public-reports"><p class="public-reports-empty">You have not submitted any reports while signed in to this account.</p><a class="person-button missing-button" href="{{ url_for('person_reports.submit', report_type='missing') }}">Report a missing person</a></section>
     {% endif %}
   </main>
-</body>
+<script src="{{ url_for('static', filename='theme.js', v=4) }}" data-authenticated="{{ 'true' if session.get('user_id') or session.get('volunteer_id') else 'false' }}" data-logout-url="{{ url_for('logout') }}" data-account-role="{{ session.get('user_role') or 'citizen' }}"></script></body>
 </html>

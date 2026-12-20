@@ -71,12 +71,28 @@
     }
     button:disabled { opacity: .6; cursor: wait; }
     .note { font-size: 12px; color: #778195; margin-top: 15px; }
+    .assessment { margin: 18px 0; padding: 16px; border: 1px solid #dce6e2; border-radius: 10px; background: #f6faf8; }
+    .assessment summary { cursor: pointer; color: #176b55; font-weight: 700; }
+    .assessment-help { color: #657187; line-height: 1.5; }
+    #assessment-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    #assessment-form label { display: grid; gap: 5px; font-size: 13px; }
+    #assessment-form input, #assessment-form select { width: 100%; min-width: 0; padding: 10px; border: 1px solid #ccd5df; border-radius: 7px; background: white; }
+    #assessment-form button { grid-column: 1 / -1; }
+    .assessment-result { margin-top: 12px; line-height: 1.5; }
+    .assessment-result p { margin: 8px 0; }
+    .assessment-result a { display: inline-block; margin-top: 9px; color: #176b55; font-weight: 700; }
+    .assessment-result table { width: 100%; margin-top: 12px; border-collapse: collapse; }
+    .assessment-result td { padding: 7px; border-bottom: 1px solid #dce6e2; }
+    .assessment-result td:last-child { text-align: right; font-weight: 700; }
     @media (max-width: 550px) {
       .container { margin: 10px auto; padding: 12px; }
       .input-row { flex-direction: column; }
+      #assessment-form { grid-template-columns: 1fr; }
+      #assessment-form button { grid-column: auto; }
     }
   </style>
-  <link rel="stylesheet" href="{{ url_for('static', filename='brand_ui.css', v=3) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='brand_ui.css', v=5) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='theme.css', v=3) }}">
 </head>
 <body>
   {{ brandbar(url_for('dashboard'), 'Disaster preparedness and safety', url_for('dashboard')) }}
@@ -90,6 +106,33 @@
         Ask questions about earthquakes, floods, cyclones,
         emergency kits, and disaster preparedness.
       </p>
+
+      <details class="assessment">
+        <summary>Emergency Intelligence &amp; Priority Assessment</summary>
+        <p class="assessment-help">Answer a few safety questions for a quick, explainable priority estimate. This does not contact emergency services.</p>
+        <form id="assessment-form">
+          <label>Disaster type
+            <select name="disaster_type" required><option value="">Choose one</option><option>Flood</option><option>Fire</option><option>Cyclone</option><option>Earthquake</option><option>Other</option></select>
+          </label>
+          <label>Current danger level
+            <select name="danger_level" required>
+              <option value="">Choose one</option><option>Low</option><option>Medium</option><option>High</option><option>Critical</option>
+            </select>
+          </label>
+          <label>People affected
+            <input name="people_affected" type="number" min="1" max="10000" value="1" required>
+          </label>
+          <label>Is anyone injured? <select name="injured" required><option value="false">No</option><option value="true">Yes</option></select></label>
+          <label>Is anyone trapped or unable to evacuate? <select name="trapped" required><option value="false">No</option><option value="true">Yes</option></select></label>
+          <label>Is there an immediate threat to life? <select name="immediate_threat" required><option value="false">No</option><option value="true">Yes</option></select></label>
+          <label>Is flood water rising quickly? <select name="water_rising" required><option value="false">No</option><option value="true">Yes</option></select></label>
+          <label>Are children, older adults, or people with disabilities trapped or at risk? <select name="vulnerable" required><option value="false">No</option><option value="true">Yes</option></select></label>
+          <label>Is medical assistance needed? <select name="medical_needed" required><option value="false">No</option><option value="true">Yes</option></select></label>
+          <label>Is the situation getting worse? <select name="worsening" required><option value="false">No</option><option value="true">Yes</option></select></label>
+          <button type="submit">Assess priority</button>
+        </form>
+        <div id="assessment-result" class="assessment-result" aria-live="polite"></div>
+      </details>
 
       <div class="messages" id="messages" aria-live="polite">
         <div class="message bot">
@@ -118,6 +161,41 @@
     const input = document.getElementById("message-input");
     const messages = document.getElementById("messages");
     const button = document.getElementById("send-button");
+    const assessmentForm = document.getElementById("assessment-form");
+    assessmentForm.addEventListener("submit", async function(event) {
+      event.preventDefault();
+      const values = Object.fromEntries(new FormData(assessmentForm));
+      values.people_affected = Number(values.people_affected);
+      for (const key of ["injured", "trapped", "immediate_threat", "vulnerable", "medical_needed", "worsening", "water_rising"]) values[key] = values[key] === "true";
+      const output = document.getElementById("assessment-result");
+      output.textContent = "Assessing…";
+      try {
+        const response = await fetch("{{ url_for('chatbot_assess_emergency') }}", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(values)
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Assessment unavailable.");
+        output.replaceChildren();
+        const heading = document.createElement("strong");
+        heading.textContent = `${result.priority} priority (${result.score}/100)`;
+        const guidance = document.createElement("p"); guidance.textContent = result.guidance;
+        const disclaimer = document.createElement("small"); disclaimer.textContent = result.disclaimer;
+        const table = document.createElement("table");
+        const header = table.insertRow();
+        const factorHeader = document.createElement("th"); factorHeader.textContent = "Assessment factor";
+        const contributionHeader = document.createElement("th"); contributionHeader.textContent = "Contribution";
+        header.append(factorHeader, contributionHeader);
+        for (const factor of result.breakdown) {
+          const row = table.insertRow(); row.insertCell().textContent = factor.factor;
+          row.insertCell().textContent = factor.contribution;
+        }
+        const link = document.createElement("a");
+        const query = new URLSearchParams(result.assessment);
+        link.href = `${result.rescue_url}?${query.toString()}`;
+        link.textContent = "Continue to rescue request (assessment prefilled)";
+        output.append(heading, table, guidance, disclaimer, link);
+      } catch (error) { output.textContent = error.message; }
+    });
 
     function addMessage(text, type) {
       const div = document.createElement("div");
@@ -127,6 +205,14 @@
       messages.scrollTop = messages.scrollHeight;
       return div;
     }
+
+    document.addEventListener("click", function(event) {
+      if (event.target.closest("#open-assessment")) {
+        event.preventDefault();
+        document.querySelector(".assessment").open = true;
+        document.querySelector(".assessment").scrollIntoView({ behavior: "smooth" });
+      }
+    });
 
     form.addEventListener("submit", async function(event) {
       event.preventDefault();
@@ -150,6 +236,10 @@
         const data = await response.json();
         waiting.textContent = data.reply || data.error ||
           "Sorry, something went wrong.";
+        if (/flood|fire|cyclone|earthquake|trapped|injur|danger|emergency|বন্যা|আগুন|ঘূর্ণিঝড়|ভূমিকম্প|আটকে|আহত|বিপদ|জরুরি/i.test(message)) {
+          const prompt = addMessage("It sounds like you may be describing an emergency. Is the situation worsening? You can check it with Emergency Priority Assessment.", "bot");
+          const link = document.createElement("a"); link.href = "#assessment-form"; link.id = "open-assessment"; link.textContent = "Open Emergency Assessment"; prompt.appendChild(document.createElement("br")); prompt.appendChild(link);
+        }
 
       } catch (error) {
         waiting.textContent =
@@ -160,5 +250,6 @@
       }
     });
   </script>
+  <script src="{{ url_for('static', filename='theme.js', v=4) }}" data-authenticated="true" data-logout-url="{{ url_for('logout') }}" data-account-role="{{ session.get('user_role', 'citizen') }}"></script>
 </body>
 </html>

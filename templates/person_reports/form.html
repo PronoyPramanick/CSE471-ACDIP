@@ -5,10 +5,10 @@
   <title>{{ 'Missing-person' if report_type == 'MISSING' else 'Found-person' }} report | SURAKSHA</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='login.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='person_reports.css', v=6) }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='theme.css', v=2) }}">  <link rel="stylesheet" href="{{ url_for('static', filename='brand_ui.css', v=3) }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='theme.css', v=3) }}">  <link rel="stylesheet" href="{{ url_for('static', filename='brand_ui.css', v=5) }}">
 </head>
 <body class="dashboard-page"><main class="dashboard-shell person-shell form-shell">
-  <header class="dashboard-header"><a class="brand dashboard-brand" href="{{ url_for('person_reports.index') }}"><span class="brand-mark"><svg viewBox="0 0 64 72" fill="none"><path d="M32 3 58 13v22c0 16-10 27-26 34C16 62 6 51 6 35V13L32 3Z"/><path d="M17 35h30M22 31l10-11 10 11M25 48c5-5 9 5 14 0s8 1 10 1"/><path d="M32 24v9"/></svg></span><span><strong>SURAKSHA</strong><small>Private person report</small></span></a><a class="person-back" href="{{ url_for('person_reports.index') }}">← Back to safety information</a><a class="dashboard-return-button" href="{{ url_for('dashboard') }}">Dashboard</a></header>
+  <header class="dashboard-header"><a class="brand dashboard-brand" aria-label="সুরক্ষা হোম" href="{{ url_for('person_reports.index') }}"><span class="brand-mark"><svg viewBox="0 0 64 72" fill="none"><path d="M32 3 58 13v22c0 16-10 27-26 34C16 62 6 51 6 35V13L32 3Z"/><path d="M17 35h30M22 31l10-11 10 11M25 48c5-5 9 5 14 0s8 1 10 1"/><path d="M32 24v9"/></svg></span><span><strong>SURAKSHA</strong><small>Private person report</small></span></a><a class="person-back" href="{{ url_for('person_reports.index') }}">← Back to safety information</a><a class="dashboard-return-button" href="{{ url_for('dashboard') }}">Dashboard</a></header>
   <section class="form-intro"><p class="person-kicker"><span></span> STAFF REVIEW REQUIRED</p><h1>{{ 'Report a missing person' if report_type == 'MISSING' else 'Report a found person' }}</h1><p>A public summary may appear in the directory. Sign in to your citizen account before submitting if you want to edit this report later. Reporter contact stays private. An uploaded photo is shown publicly only if you consent.</p></section>
   <form class="person-form" method="post" enctype="multipart/form-data">
     <input type="hidden" name="csrf_token" value="{{ person_report_csrf_token() }}">
@@ -44,4 +44,4 @@
     <button class="person-button missing-button submit-person" type="submit">Submit private report</button>
     <p class="person-form-foot">For immediate danger, call <a href="tel:999">999</a>. For a child needing help, call <a href="tel:1098">1098</a>.</p>
   </form>
-</main><script src="{{ url_for('static', filename='theme.js') }}" data-authenticated="{{ 'true' if session.get('user_id') or session.get('volunteer_id') else 'false' }}" data-logout-url="{{ url_for('logout') }}" data-account-role="{{ session.get('user_role') or ('Volunteer' if session.get('volunteer_id') else 'Citizen') }}"></script></body></html>
+</main><script src="{{ url_for('static', filename='theme.js', v=4) }}" data-authenticated="{{ 'true' if session.get('user_id') or session.get('volunteer_id') else 'false' }}" data-logout-url="{{ url_for('logout') }}" data-account-role="{{ session.get('user_role') or ('Volunteer' if session.get('volunteer_id') else 'Citizen') }}"></script></body></html>

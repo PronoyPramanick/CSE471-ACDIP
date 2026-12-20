@@ -1,0 +1,23 @@
+{% extends "damage/base.html" %}
+{% block title %}My volunteer application{% endblock %}
+{% block body %}
+<h1 class="h3">My volunteer application</h1>
+{% if application %}
+  <section class="panel" aria-label="Your volunteer application details">
+    <p><strong>Reference:</strong> {{ application.reference_code }}</p>
+    <p><strong>Name:</strong> {{ application.full_name }}</p>
+    <p><strong>Email:</strong> {{ application.email }}</p>
+    <p><strong>Phone:</strong> {{ application.phone }}</p>
+    <p><strong>Address:</strong> {{ application.address_text }}</p>
+    <p><strong>District:</strong> {{ application.area.area_name if application.area else '—' }}</p>
+    <p><strong>Skills:</strong> {{ application.relevant_skills }}</p>
+    <p><strong>Areas of interest:</strong> {{ application.areas_of_interest }}</p>
+    <p><strong>Status:</strong> {{ application.application_status|title }}</p>
+    {% if application.volunteer_id %}<p><strong>Volunteer ID:</strong> {{ application.volunteer_id }}</p>{% endif %}
+    {% if application.application_status in ['PENDING', 'APPROVED'] %}<a class="btn btn-primary" href="{{ url_for('volunteer.edit_my_application') }}">Edit application information</a>{% endif %}
+  </section>
+{% else %}
+  <div class="alert alert-info">You have not submitted a volunteer application from this account yet.</div>
+  <a class="btn btn-primary" href="{{ url_for('volunteer.apply') }}">Apply as a volunteer</a>
+{% endif %}
+{% endblock %}

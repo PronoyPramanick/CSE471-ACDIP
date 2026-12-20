@@ -20,7 +20,7 @@ from google import genai
 from damage import Area, bp as damage_bp, staff_only
 from disaster_weather import forecast_for_area
 from missing_found import bp as person_reports_bp
-from volunteer import bp as volunteer_bp
+from volunteer import Application as VolunteerApplication, bp as volunteer_bp
 from extensions import db
 from disaster_intel import historical_dashboard_data, recent_disaster_news
 
@@ -262,6 +262,10 @@ class RescueRequest(db.Model):
     emergency_description = db.Column(db.Text, nullable=False)
     people_affected = db.Column(db.Integer, nullable=True)
     danger_details = db.Column(db.Text, nullable=True)
+    priority_level = db.Column(db.String(20), nullable=False, default="MEDIUM")
+    assessment_score = db.Column(db.Integer, nullable=True)
+    assessment_reasons = db.Column(db.Text, nullable=True)
+    staff_priority_level = db.Column(db.String(20), nullable=True)
 
     request_status = db.Column(
         db.String(20),
@@ -313,10 +317,29 @@ def rescue_track():
 @app.route("/rescue-request", methods=["GET"])
 def rescue_request():
     areas = Area.query.filter_by(is_active=True).order_by(Area.area_name).all()
+    allowed = {"Flood", "Fire", "Cyclone", "Earthquake", "Other"}
+    assessment = {
+        key: request.args.get(key, "")
+        for key in (
+            "disaster_type", "danger_level", "people_count", "injured",
+            "trapped", "immediate_threat", "vulnerable", "medical_needed",
+            "worsening", "water_rising",
+        )
+    }
+    if assessment["disaster_type"] not in allowed:
+        assessment["disaster_type"] = ""
+    if assessment["danger_level"] not in {"Low", "Medium", "High", "Critical"}:
+        assessment["danger_level"] = ""
+    if not assessment["people_count"].isdigit() or not 1 <= int(assessment["people_count"] or 0) <= 10000:
+        assessment["people_count"] = ""
+    for key in ("injured", "trapped", "immediate_threat", "vulnerable", "medical_needed", "worsening", "water_rising"):
+        if assessment[key] not in {"yes", "no"}:
+            assessment[key] = "no"
     return render_template(
         "rescue_request.html",
         areas=areas,
-        reference_code=None
+        reference_code=None,
+        assessment=assessment,
     )
 
 
@@ -332,6 +355,10 @@ def submit_rescue_request():
         people_count = int(request.form.get("people_count", "0"))
         danger_level = request.form.get("danger_level", "").strip()
         description = request.form.get("description", "").strip()
+        assessment_answers = {
+            key: request.form.get(key) == "yes"
+            for key in ("injured", "trapped", "immediate_threat", "vulnerable", "medical_needed", "worsening", "water_rising")
+        }
 
         area = Area.query.filter_by(
             id=area_id,
@@ -353,6 +380,13 @@ def submit_rescue_request():
 
         reference_code = f"SR-{secrets.token_hex(5).upper()}"
 
+        priority_level, assessment_score, _breakdown = assess_emergency_priority(
+            danger_level=danger_level,
+            people_affected=people_count,
+            disaster_type=disaster_type,
+            **assessment_answers,
+        )
+
         new_request = RescueRequest(
             reference_code=reference_code,
             contact_name=contact_name,
@@ -362,7 +396,19 @@ def submit_rescue_request():
             location_text=location_text,
             emergency_description=f"{disaster_type}: {description}",
             people_affected=people_count,
-            danger_details=f"Danger level: {danger_level}",
+            danger_details="; ".join(
+                [f"Danger level: {danger_level}"]
+                + [
+                    f"{key.replace('_', ' ')}: {'yes' if value else 'no'}"
+                    for key, value in assessment_answers.items()
+                ]
+            ),
+            priority_level=priority_level,
+            assessment_score=assessment_score,
+            assessment_reasons="; ".join(
+                f"{item['factor']} (+{item['contribution']})"
+                for item in _breakdown if item["contribution"]
+            ),
             request_status="PENDING",
             latest_public_update="Your rescue request has been received and is awaiting review."
         )
@@ -402,10 +448,13 @@ def admin_rescue_requests():
             reference_code=reference_code
         ).first()
 
-        if not rescue or new_status not in allowed_statuses:
+        staff_priority = request.form.get("staff_priority_level", "").strip()
+        if not rescue or new_status not in allowed_statuses or staff_priority not in {"", "CRITICAL", "HIGH", "MEDIUM", "LOW"}:
             flash("Invalid rescue request or status.", "error")
         else:
             rescue.request_status = new_status
+            if staff_priority:
+                rescue.staff_priority_level = staff_priority
             rescue.resolved_at = (
                 datetime.now(timezone.utc)
                 if new_status == "RESOLVED" else None
@@ -420,7 +469,14 @@ def admin_rescue_requests():
         return redirect(url_for("admin_rescue_requests"))
 
       requests_list = RescueRequest.query.order_by(
-          RescueRequest.submitted_at.desc()
+          case(
+              (func.coalesce(RescueRequest.staff_priority_level, RescueRequest.priority_level) == "CRITICAL", 0),
+              (func.coalesce(RescueRequest.staff_priority_level, RescueRequest.priority_level) == "HIGH", 1),
+              (func.coalesce(RescueRequest.staff_priority_level, RescueRequest.priority_level) == "MEDIUM", 2),
+              (func.coalesce(RescueRequest.staff_priority_level, RescueRequest.priority_level) == "LOW", 3),
+              else_=4,
+          ),
+          RescueRequest.submitted_at.asc()
       ).all()
 
       return render_template(
@@ -455,8 +511,9 @@ def login():
                 session["user_id"] = user.id
                 session["user_name"] = user.name
                 session["user_role"] = user.role
+                if user.role == "volunteer":
+                    session["volunteer_id"] = user.volunteer_id
                 session.permanent = request.form.get("remember") == "on"
-
                 return redirect(url_for("dashboard"))
 
             flash("The email, password, or account type is incorrect.", "error")
@@ -509,7 +566,7 @@ def register():
         role = request.form.get("role", "citizen")
 
         volunteer_id = (
-            request.form.get("volunteer_id", "").strip()
+            request.form.get("volunteer_id", "").strip().upper()
             if role == "volunteer"
             else None
         )
@@ -528,6 +585,12 @@ def register():
 
         elif role == "volunteer" and not volunteer_id:
             flash("Enter your volunteer ID to register as a volunteer.", "error")
+
+        elif role == "volunteer" and not VolunteerApplication.query.filter_by(
+            volunteer_id=volunteer_id, email=email,
+            application_status="APPROVED",
+        ).first():
+            flash("This Volunteer ID is not approved for this email address.", "error")
 
         elif User.query.filter_by(email=email).first():
             flash("An account with this email already exists. Please sign in.", "error")
@@ -551,8 +614,13 @@ def register():
             db.session.add(user)
             db.session.commit()
 
-            flash("Your account was created. You can sign in now.", "success")
-            return redirect(url_for("login"))
+            message = (
+                "Volunteer account created and Volunteer ID linked. You can sign in now."
+                if role == "volunteer"
+                else "Your account was created. You can sign in now."
+            )
+            flash(message, "success")
+            return redirect(url_for("login", role=role))
 
     return render_template("register.html")
 
@@ -1160,6 +1228,73 @@ def chatbot():
         return "Chatbot session could not be started. Please try again.", 500
 
 
+def assess_emergency_priority(*, danger_level, people_affected, disaster_type="Other",
+                              injured=False, trapped=False, immediate_threat=False,
+                              vulnerable=False, medical_needed=False, worsening=False,
+                              water_rising=False):
+    """Return an explainable 0-100 triage score, band and factor contributions."""
+    people = max(int(people_affected or 1), 1)
+    factors = [
+        ("Danger level", {"Low": 0, "Medium": 20, "High": 45, "Critical": 70}.get(danger_level, 20)),
+        ("People affected", 25 if people >= 50 else 18 if people >= 25 else 12 if people >= 10 else 6 if people >= 5 else 0),
+        ("Injury reported", 20 if injured else 0),
+        ("People trapped", 20 if trapped else 0),
+        ("Immediate threat to life", 25 if immediate_threat else 0),
+        ("Children, older adults or people with disabilities at risk", 12 if vulnerable else 0),
+        ("Medical assistance needed", 15 if medical_needed else 0),
+        ("Situation worsening", 12 if worsening else 0),
+        ("Flood water rising", 15 if water_rising and disaster_type == "Flood" else 0),
+    ]
+    breakdown = [{"factor": name, "contribution": points} for name, points in factors]
+    score = min(sum(item["contribution"] for item in breakdown), 100)
+    level = "CRITICAL" if score >= 70 else "HIGH" if score >= 45 else "MEDIUM" if score >= 20 else "LOW"
+    return level, score, breakdown
+
+
+@app.route("/chatbot/assess", methods=["POST"])
+def chatbot_assess_emergency():
+    if "user_id" not in session:
+        return {"error": "Please log in first."}, 401
+    data = request.get_json(silent=True) or {}
+    danger = data.get("danger_level")
+    if danger not in {"Low", "Medium", "High", "Critical"}:
+        return {"error": "Choose a valid danger level."}, 400
+    try:
+        people = int(data.get("people_affected", 0))
+    except (TypeError, ValueError):
+        return {"error": "Enter a valid number of people."}, 400
+    if not 1 <= people <= 10000:
+        return {"error": "People affected must be between 1 and 10,000."}, 400
+    disaster_type = data.get("disaster_type")
+    if disaster_type not in {"Flood", "Fire", "Cyclone", "Earthquake", "Other"}:
+        return {"error": "Choose a valid disaster type."}, 400
+    for key in ("injured", "trapped", "immediate_threat", "vulnerable", "medical_needed", "worsening", "water_rising"):
+        if not isinstance(data.get(key), bool):
+            return {"error": "Complete each safety question."}, 400
+    priority, score, breakdown = assess_emergency_priority(
+        danger_level=danger, people_affected=people, disaster_type=disaster_type,
+        **{key: data[key] for key in ("injured", "trapped", "immediate_threat", "vulnerable", "medical_needed", "worsening", "water_rising")},
+    )
+    return {
+        "priority": priority,
+        "score": score,
+        "breakdown": breakdown,
+        "guidance": (
+            "Call 999 now and move to safety if possible. Tell responders if anyone is trapped or injured."
+            if priority == "CRITICAL" else
+            "Contact 999 promptly if conditions worsen; share your exact location and keep your phone available."
+            if priority == "HIGH" else
+            "Move away from hazards, monitor official updates, and request help if your situation worsens."
+        ),
+        "rescue_url": url_for("rescue_request"),
+        "assessment": {
+            "disaster_type": disaster_type, "danger_level": danger, "people_count": people,
+            **{key: "yes" if data[key] else "no" for key in ("injured", "trapped", "immediate_threat", "vulnerable", "medical_needed", "worsening", "water_rising")},
+        },
+        "disclaimer": "This is an automated aid for prioritization, not a diagnosis or guarantee of rescue. Staff must verify each report.",
+    }
+
+
 # Send a chatbot question
 @app.route("/chatbot/ask", methods=["POST"])
 def chatbot_ask():
@@ -1218,6 +1353,7 @@ def chatbot_ask():
             "Reply in the same language as the user, using simple English or Bangla. "
             "For immediate danger, tell users to contact local "
             "emergency services and follow official instructions. "
+            "When a user describes an active emergency, ask a brief clarifying question about changing danger, injuries, and people trapped, and invite them to open the Emergency Priority Assessment on this page. "
             "Do not claim to know live weather, alerts, or rescue availability. "
             "Keep answers concise."
         )
