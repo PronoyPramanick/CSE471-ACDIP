@@ -4,7 +4,8 @@
     <div class="sh-stale">Places remaining: not yet confirmed by staff. Planned capacity: {{ c.total }}.</div>
   {% else %}
     <p class="sh-cap-line"><strong>{{ c.remaining }}</strong> of {{ c.total }} places remaining{% if c.full %} (full when last updated){% endif %}</p>
-    <div class="sh-cap-bar{{ ' full' if c.full }}" role="img" aria-label="{{ c.occupied }} of {{ c.total }} places occupied"><span style="width:{{ c.percent }}%"></span></div>
+    <div class="sh-cap-bar{{ ' full' if c.full }}{{ ' near' if c.near_full }}" role="img" aria-label="{{ c.occupied }} of {{ c.total }} places occupied, {{ c.percent }} percent"><span style="width:{{ c.percent }}%"></span></div>
+    {% if c.low_capacity %}<div class="sh-stale sh-low-capacity">Low capacity: 10% or less of places remain.</div>{% elif c.near_full %}<div class="sh-stale">Nearly full: {{ c.percent }}% occupied.</div>{% endif %}
     {% if c.state == 'stale' %}
       <div class="sh-stale">Capacity last updated {{ c.updated_at|shelter_dt }}. May be out of date.</div>
     {% else %}

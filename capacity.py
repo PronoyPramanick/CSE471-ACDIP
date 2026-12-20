@@ -19,6 +19,8 @@ capacity_bp = Blueprint("capacity", __name__)
 # Occupancy changes fast in an emergency, so a figure is only called "current"
 # for this long after staff last updated it.
 CAPACITY_STALE_AFTER = timedelta(hours=12)
+NEAR_FULL_PERCENT = 90
+LOW_CAPACITY_PERCENT = 10
 MAX_CAPACITY = 1_000_000
 
 
@@ -53,9 +55,14 @@ def capacity_view(shelter):
     else:
         state = "current"
     remaining = max(total - occupied, 0)
+    percent = round(100 * occupied / total) if total else 0
+    remaining_percent = 100 * remaining / total if total else 0
+    full = total > 0 and remaining == 0
+    near_full = total > 0 and not full and percent >= NEAR_FULL_PERCENT
     return {"total": total, "occupied": occupied, "remaining": remaining, "updated_at": updated,
-            "state": state, "full": total > 0 and remaining == 0,
-            "percent": round(100 * occupied / total) if total else 0}
+            "state": state, "full": full, "near_full": near_full,
+            "low_capacity": total > 0 and remaining_percent <= LOW_CAPACITY_PERCENT,
+            "percent": percent, "remaining_percent": round(remaining_percent, 1)}
 
 
 def _whole_number(raw, low, high):
@@ -68,11 +75,38 @@ def _whole_number(raw, low, high):
 @capacity_bp.route("/staff/capacity")
 @staff_required
 def staff_overview():
-    shelters = Shelter.query.order_by(Shelter.shelter_name).all()
-    totals = {"total": sum(s.total_capacity for s in shelters),
-              "occupied": sum(s.current_occupancy for s in shelters)}
+    all_shelters = Shelter.query.order_by(Shelter.shelter_name).all()
+    cards = []
+    areas = {}
+    alerts = []
+    for shelter in all_shelters:
+        capacity = capacity_view(shelter)
+        cards.append((shelter, capacity))
+        area_name = shelter.area.area_name if shelter.area else "Unassigned"
+        area = areas.setdefault(area_name, {"name": area_name, "shelters": 0, "total": 0,
+                                             "occupied": 0, "remaining": 0, "full": 0, "near_full": 0})
+        area["shelters"] += 1
+        area["total"] += capacity["total"]
+        area["occupied"] += capacity["occupied"]
+        area["remaining"] += capacity["remaining"]
+        area["full"] += int(capacity["full"])
+        area["near_full"] += int(capacity["near_full"])
+        if capacity["low_capacity"]:
+            alerts.append((shelter, capacity))
+
+    totals = {"total": sum(c["total"] for _, c in cards),
+              "occupied": sum(c["occupied"] for _, c in cards)}
     totals["remaining"] = totals["total"] - totals["occupied"]
-    return render_template("shelters/capacity_staff.html", shelters=shelters, totals=totals)
+    status = request.args.get("status", "all")
+    if status not in {"all", "full", "near_full", "available"}:
+        status = "all"
+    filtered = [(s, c) for s, c in cards if status == "all"
+                or (status == "full" and c["full"])
+                or (status == "near_full" and c["near_full"])
+                or (status == "available" and not c["full"] and not c["near_full"])]
+    return render_template("shelters/capacity_staff.html", shelters=filtered, totals=totals,
+                           areas=sorted(areas.values(), key=lambda a: a["name"].casefold()),
+                           alerts=alerts, status=status)
 
 
 @capacity_bp.route("/staff/capacity/<uuid:shelter_id>", methods=["GET", "POST"])
@@ -99,6 +133,6 @@ def staff_update(shelter_id):
             flash(f"Capacity saved: {total - occupied} of {total} places remaining.", "success")
             return redirect(url_for("capacity.staff_update", shelter_id=shelter.id))
         db.session.rollback()
-    history = CapacityHistory.query.filter_by(shelter_id=shelter.id).order_by(
-        CapacityHistory.recorded_at.desc(), CapacityHistory.id.desc()).limit(15).all()
+    history = list(reversed(CapacityHistory.query.filter_by(shelter_id=shelter.id).order_by(
+        CapacityHistory.recorded_at.desc(), CapacityHistory.id.desc()).limit(15).all()))
     return render_template("shelters/capacity_form.html", s=shelter, form=form, history=history)

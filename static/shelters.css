@@ -44,3 +44,22 @@
 .sh-compare-box{margin-right:6px;width:17px;height:17px;accent-color:#11966c}
 @media(max-width:700px){.sh-form{grid-template-columns:1fr}.sh-fac-row{grid-template-columns:1fr}#sh-map{height:300px}}
 .sh-capacity{margin-top:12px}.sh-cap-line{margin:0 0 6px}.sh-cap-bar{height:8px;background:#e3e8ee;border-radius:4px;overflow:hidden}.sh-cap-bar span{display:block;height:100%;background:#11966c}.sh-cap-bar.full span{background:#c0392b}
+.sh-cap-bar.near span{background:#d88918}
+.sh-cap-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.sh-cap-summary .sh-card{display:flex;flex-direction:column;gap:8px;margin:0;color:#526a80;font-size:12px}
+.sh-cap-summary strong{color:#17324e;font-size:24px}
+.sh-cap-alert{border:1px solid #efc9a3;background:#fff8ef;color:#77420b}
+.sh-cap-alert h2{margin-top:0}.sh-cap-alert li{margin:6px 0}.sh-cap-alert a{color:#713e0b;font-weight:700}
+.sh-cap-filter-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.sh-cap-filter-head h2{margin:0}.sh-cap-filter{display:flex;align-items:center;gap:8px;color:#38536f;font-size:12px}
+.sh-cap-filter select{min-height:36px;padding:5px 9px;border:1px solid #d6e0eb;border-radius:7px;background:#fff;color:#17324e;font:inherit}
+.sh-cap-badge{display:inline-block;margin-left:7px;padding:3px 7px;border-radius:999px;font-size:10px;font-weight:700}
+.sh-cap-badge.full{background:#fde9e7;color:#a12e27}.sh-cap-badge.near{background:#fff0d5;color:#895500}
+.sh-history-chart{height:210px;display:flex;align-items:stretch;gap:6px;overflow-x:auto;padding:12px 4px 0;border-bottom:1px solid #dbe4ec}
+.sh-history-point{min-width:54px;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px}
+.sh-history-bar{display:block;width:min(26px,70%);min-height:4px;background:#15936d;border-radius:4px 4px 0 0}
+.sh-history-bar.near{background:#d88918}.sh-history-bar.full{background:#c0392b}
+.sh-history-point small{max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#6c8093;font-size:9px}
+.sh-history-point b{color:#38536f;font-size:10px}
+.sh-low-capacity{color:#9b3b25}
+@media(max-width:700px){.sh-cap-summary{grid-template-columns:1fr}.sh-cap-filter-head{align-items:flex-start;flex-direction:column}}

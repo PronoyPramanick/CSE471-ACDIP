@@ -5,7 +5,7 @@
 {% block intro %}<p><a href="{{ url_for('capacity.staff_overview') }}">&larr; All shelters</a></p>{% endblock %}
 {% block content %}
 {% set c = capacity_view(s) %}
-<div class="sh-card"><p>Now: <strong>{{ c.remaining }}</strong> places remaining ({{ c.occupied }} of {{ c.total }} occupied).
+<div class="sh-card"><p>Now: <strong>{{ c.remaining }}</strong> places remaining ({{ c.occupied }} of {{ c.total }} occupied, {{ c.percent }}%).
   {% if c.updated_at %}Last updated {{ c.updated_at|shelter_dt }}.{% else %}Never updated by staff.{% endif %}</p>
   <form method="post" class="sh-form">
     <input type="hidden" name="csrf_token" value="{{ shelter_csrf_token() }}">
@@ -14,6 +14,15 @@
     <div class="sh-actions wide"><button class="sh-btn" type="submit">Save capacity</button></div>
     <p class="wide sh-muted">Saving also confirms the figures are current, even if they did not change.</p>
   </form></div>
+{% if c.low_capacity %}<div class="sh-card sh-cap-alert" role="alert"><strong>Low capacity:</strong> 10% or less of this shelter’s places remain.</div>{% endif %}
+<section class="sh-card"><h2>Occupancy history</h2>
+  {% if history %}<p class="sh-muted">Last {{ history|length }} recorded updates, oldest to newest. Bars show occupied capacity.</p>
+  <div class="sh-history-chart" role="img" aria-label="Occupancy percentage over the last {{ history|length }} updates">
+    {% for h in history %}{% set pct = (100 * h.occupancy / h.total_capacity)|round|int if h.total_capacity else 0 %}
+    <div class="sh-history-point"><span class="sh-history-bar{{ ' full' if pct >= 100 }}{{ ' near' if pct >= 90 }}" style="height:{{ [pct, 4]|max }}%" title="{{ h.recorded_at|shelter_dt }} — {{ pct }}% occupied"></span><small>{{ h.recorded_at|shelter_dt }}</small><b>{{ pct }}%</b></div>
+    {% endfor %}
+  </div>{% else %}<p>No capacity updates to chart yet.</p>{% endif %}
+</section>
 <div class="sh-card"><h2>Recent updates</h2><div class="sh-table-wrap"><table class="sh-table">
   <thead><tr><th>When</th><th>Total</th><th>Occupied</th><th>Remaining</th></tr></thead><tbody>
   {% for h in history %}<tr><td>{{ h.recorded_at|shelter_dt }}</td><td>{{ h.total_capacity }}</td><td>{{ h.occupancy }}</td><td>{{ h.total_capacity - h.occupancy }}</td></tr>

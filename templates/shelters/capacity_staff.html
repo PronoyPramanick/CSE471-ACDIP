@@ -2,19 +2,58 @@
 {% block title %}Shelter capacity{% endblock %}
 {% block eyebrow %}STAFF TOOLS{% endblock %}
 {% block heading %}Shelter capacity{% endblock %}
-{% block intro %}<p>Update total capacity and current occupancy. Remaining places are calculated automatically.</p>{% endblock %}
+{% block intro %}<p>Track shelter occupancy, available places, and capacity updates across areas.</p>{% endblock %}
 {% block content %}
-<div class="sh-card"><strong>All shelters:</strong> {{ totals.remaining }} places remaining of {{ totals.total }} ({{ totals.occupied }} occupied)</div>
-<div class="sh-card"><div class="sh-table-wrap"><table class="sh-table">
-  <thead><tr><th>Shelter</th><th>District</th><th>Total</th><th>Occupied</th><th>Remaining</th><th>Last updated</th><th></th></tr></thead>
-  <tbody>
-  {% for s in shelters %}{% set c = capacity_view(s) %}
-    <tr>
-      <td>{{ s.shelter_name }}</td><td>{{ s.area.area_name if s.area else '-' }}</td>
-      <td>{{ c.total }}</td><td>{{ c.occupied }}</td><td>{{ c.remaining }}</td>
-      <td>{% if c.updated_at %}{{ c.updated_at|shelter_dt }}{% if c.state == 'stale' %}<span class="sh-note">Needs update</span>{% endif %}{% else %}<span class="sh-note">Never updated</span>{% endif %}</td>
-      <td><a class="sh-btn small" href="{{ url_for('capacity.staff_update', shelter_id=s.id) }}">Update</a></td>
-    </tr>
-  {% else %}<tr><td colspan="7">No shelters yet.</td></tr>{% endfor %}
-  </tbody></table></div></div>
+<section class="sh-cap-summary" aria-label="Overall shelter capacity">
+  <div class="sh-card"><span>Total capacity</span><strong>{{ totals.total }}</strong></div>
+  <div class="sh-card"><span>People currently accommodated</span><strong>{{ totals.occupied }}{% if totals.total %} ({{ (100 * totals.occupied / totals.total)|round|int }}%){% endif %}</strong></div>
+  <div class="sh-card"><span>Places remaining</span><strong>{{ totals.remaining }}</strong></div>
+</section>
+
+{% if alerts %}
+<section class="sh-card sh-cap-alert" role="alert">
+  <h2>Low capacity alert</h2>
+  <p>{{ alerts|length }} shelter{{ '' if alerts|length == 1 else 's' }} have 10% or less of their places remaining.</p>
+  <ul>{% for s, c in alerts %}<li><a href="{{ url_for('capacity.staff_update', shelter_id=s.id) }}">{{ s.shelter_name }}</a> — {{ c.remaining }} places left ({{ c.percent }}% occupied){% if c.state == 'stale' %}; last update is stale{% endif %}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+
+<section class="sh-card">
+  <h2>Capacity by area</h2>
+  <div class="sh-table-wrap"><table class="sh-table">
+    <thead><tr><th>Area</th><th>Shelters</th><th>Total</th><th>Occupied</th><th>Remaining</th><th>Full</th><th>Near full</th></tr></thead>
+    <tbody>{% for a in areas %}<tr><td>{{ a.name }}</td><td>{{ a.shelters }}</td><td>{{ a.total }}</td><td>{{ a.occupied }}{% if a.total %} ({{ (100 * a.occupied / a.total)|round|int }}%){% endif %}</td><td>{{ a.remaining }}</td><td>{{ a.full }}</td><td>{{ a.near_full }}</td></tr>
+    {% else %}<tr><td colspan="7">No shelter data yet.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+
+<section class="sh-card">
+  <div class="sh-cap-filter-head"><h2>Shelters</h2>
+    <form method="get" class="sh-cap-filter">
+      <label for="capacity-status">Show</label>
+      <select id="capacity-status" name="status" onchange="this.form.submit()">
+        <option value="all" {{ 'selected' if status == 'all' }}>All shelters</option>
+        <option value="full" {{ 'selected' if status == 'full' }}>Full</option>
+        <option value="near_full" {{ 'selected' if status == 'near_full' }}>Near full (90%+)</option>
+        <option value="available" {{ 'selected' if status == 'available' }}>Below 90%</option>
+      </select>
+      <noscript><button class="sh-btn small" type="submit">Filter</button></noscript>
+    </form>
+  </div>
+  <div class="sh-table-wrap"><table class="sh-table">
+    <thead><tr><th>Shelter</th><th>District</th><th>Capacity</th><th>Occupancy</th><th>Remaining</th><th>Last updated</th><th></th></tr></thead>
+    <tbody>
+    {% for s, c in shelters %}
+      <tr>
+        <td>{{ s.shelter_name }}{% if c.full %}<span class="sh-cap-badge full">Full</span>{% elif c.near_full %}<span class="sh-cap-badge near">Near full</span>{% endif %}{% if c.low_capacity %}<span class="sh-note">Low capacity alert</span>{% endif %}</td>
+        <td>{{ s.area.area_name if s.area else '-' }}</td><td>{{ c.total }}</td>
+        <td><strong>{{ c.occupied }} ({{ c.percent }}%)</strong><div class="sh-cap-bar{{ ' full' if c.full }}{{ ' near' if c.near_full }}" role="img" aria-label="{{ c.percent }} percent occupied"><span style="width:{{ c.percent }}%"></span></div></td>
+        <td>{{ c.remaining }}</td>
+        <td>{% if c.updated_at %}{{ c.updated_at|shelter_dt }}{% if c.state == 'stale' %}<span class="sh-note">Needs update</span>{% endif %}{% else %}<span class="sh-note">Never updated</span>{% endif %}</td>
+        <td><a class="sh-btn small" href="{{ url_for('capacity.staff_update', shelter_id=s.id) }}">Update</a></td>
+      </tr>
+    {% else %}<tr><td colspan="7">No shelters match this filter.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
 {% endblock %}
