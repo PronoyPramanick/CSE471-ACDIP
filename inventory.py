@@ -476,11 +476,17 @@ def seed(sample_data, remove_sample):
     """Add the 5 standard relief items (safe to re-run). Optional demo data."""
     if remove_sample:
         locations = InventoryLocation.query.filter(InventoryLocation.location_name.like("[SAMPLE]%")).all()
-        for loc in locations:
-            InventoryTransaction.query.filter_by(inventory_location_id=loc.id).delete()
-            InventoryBalance.query.filter_by(inventory_location_id=loc.id).delete()
-            db.session.delete(loc)
-        db.session.commit()
+        try:
+            for loc in locations:
+                InventoryTransaction.query.filter_by(inventory_location_id=loc.id).delete()
+                InventoryBalance.query.filter_by(inventory_location_id=loc.id).delete()
+                db.session.delete(loc)
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            click.echo("Cannot remove them yet: some distributions use these locations. "
+                       "Run first: flask --app app distribution seed --remove-sample")
+            return
         click.echo(f"Removed {len(locations)} sample location(s) with their stock and history.")
         return
 

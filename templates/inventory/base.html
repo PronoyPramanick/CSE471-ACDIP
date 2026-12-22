@@ -39,6 +39,7 @@
       <a href="{{ url_for('inventory.history') }}" class="{{ 'active' if ep == 'inventory.history' }}">History</a>
       <a href="{{ url_for('inventory.item_list') }}" class="{{ 'active' if ep in ('inventory.item_list', 'inventory.item_form') }}">Relief items</a>
       <a href="{{ url_for('inventory.location_list') }}" class="{{ 'active' if ep in ('inventory.location_list', 'inventory.location_form') }}">Storage locations</a>
+      <a href="{{ url_for('distribution.history') }}" class="{{ 'active' if ep and ep.startswith('distribution.') }}">Distributions</a>
     </nav>
 
     {% with messages = get_flashed_messages(with_categories=true) %}

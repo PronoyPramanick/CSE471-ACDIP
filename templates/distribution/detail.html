@@ -1,0 +1,29 @@
+{% extends "inventory/base.html" %}
+{% block title %}Distribution {{ d.distribution_code }}{% endblock %}
+{% block heading %}Distribution {{ d.distribution_code }}{% endblock %}
+{% block content %}
+<div class="sh-card">
+  <dl class="sh-form" style="margin:0">
+    <div class="wide"><strong>Area served:</strong> {{ d.area.area_name if d.area else '-' }}</div>
+    <div class="wide"><strong>Date:</strong> {{ d.distribution_date|dist_date }}</div>
+    <div class="wide"><strong>Responsible team:</strong> {{ d.responsible_team }}</div>
+    <div class="wide"><strong>Responsible organisation:</strong> {{ d.organization.organization_name if d.organization else '-' }}</div>
+    <div class="wide"><strong>Recorded by:</strong> {{ d.recorder.full_name if d.recorder else '-' }} on {{ d.created_at|inv_dt }}</div>
+    <div class="wide"><strong>Notes:</strong> {{ d.notes or '-' }}</div>
+  </dl>
+</div>
+<div class="sh-card" style="margin-top:16px">
+  <div class="sh-table-wrap">
+    <table class="sh-table">
+      <thead><tr><th>Item</th><th>Taken from</th><th class="inv-num">Quantity</th></tr></thead>
+      <tbody>
+      {% for l in d.lines %}
+        <tr><td>{{ l.item.item_name }}</td><td>{{ l.location.location_name }}</td>
+            <td class="inv-num">{{ l.quantity|inv_qty }} {{ l.item.unit_name }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+<div class="sh-actions" style="margin-top:16px"><a class="sh-btn secondary" href="{{ url_for('distribution.history') }}">Back to history</a></div>
+{% endblock %}
