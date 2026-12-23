@@ -1,4 +1,4 @@
-"""Read-only report on the inventory tables in the real database.
+"""Read-only report on the inventory and distribution tables in the real database.
 
 Run from the repo root (with your venv active and .env in place):
 
@@ -16,7 +16,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app import app, db  # noqa: E402
 
-TABLES = ["relief_items", "inventory_locations", "inventory_balances", "inventory_transactions"]
+TABLES = ["relief_items", "inventory_locations", "inventory_balances", "inventory_transactions",
+          "relief_organizations", "relief_distributions", "relief_distribution_items"]
 
 with app.app_context():
     for table in TABLES:

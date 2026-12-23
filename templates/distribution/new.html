@@ -1,0 +1,61 @@
+{% extends "inventory/base.html" %}
+{% block title %}Record distribution{% endblock %}
+{% block heading %}Record distribution{% endblock %}
+{% block intro %}<p>Record relief handed out to an area. Saving deducts the quantities from the chosen storage locations. If any line would take stock below zero, nothing is saved.</p>{% endblock %}
+{% block content %}
+<div class="sh-card">
+  {% if not areas %}
+    <p class="notice error">No districts or areas exist yet in <code>administrative_areas</code>. Ask the team to add them.</p>
+  {% endif %}
+  {% if not items or not locations %}
+    <p class="notice error">You need at least one active <a href="{{ url_for('inventory.item_form') }}">relief item</a> and one active <a href="{{ url_for('inventory.location_form') }}">storage location</a> with stock first.</p>
+  {% endif %}
+  <form class="sh-form" method="post" action="{{ url_for('distribution.new') }}">
+    <input type="hidden" name="csrf_token" value="{{ inventory_csrf_token() }}">
+    <label>Area served *
+      <select name="area_id" required>
+        <option value="" disabled {{ 'selected' if not form.get('area_id') }}>Select area</option>
+        {% for a in areas %}<option value="{{ a.id }}" {{ 'selected' if a.id|string == form.get('area_id') }}>{{ a.area_name }}{% if a.area_type %} ({{ a.area_type }}){% endif %}</option>{% endfor %}
+      </select></label>
+    <label>Distribution date *
+      <input type="date" name="distribution_date" required max="{{ today }}" value="{{ form.get('distribution_date', today) }}"></label>
+    <label>Responsible team *
+      <input name="responsible_team" maxlength="200" required placeholder="e.g. Ward 5 relief team" value="{{ form.get('responsible_team', '') }}"></label>
+    <label>Responsible organisation (optional)
+      <select name="organization_id">
+        <option value="">None</option>
+        {% for o in orgs %}<option value="{{ o.id }}" {{ 'selected' if o.id|string == form.get('organization_id') }}>{{ o.organization_name }}</option>{% endfor %}
+      </select></label>
+
+    <div class="wide sh-table-wrap">
+      <table class="sh-table">
+        <thead><tr><th>#</th><th>Relief item</th><th>Taken from (storage location)</th><th>Quantity</th></tr></thead>
+        <tbody>
+        {% for i in lines %}
+          <tr>
+            <td>{{ i + 1 }}</td>
+            <td><select name="item_{{ i }}" aria-label="Item for line {{ i + 1 }}">
+              <option value="">-</option>
+              {% for it in items %}<option value="{{ it.id }}" {{ 'selected' if it.id|string == form.get('item_' ~ i) }}>{{ it.item_name }} ({{ it.unit_name }})</option>{% endfor %}
+            </select></td>
+            <td><select name="location_{{ i }}" aria-label="Location for line {{ i + 1 }}">
+              <option value="">-</option>
+              {% for l in locations %}<option value="{{ l.id }}" {{ 'selected' if l.id|string == form.get('location_' ~ i) }}>{{ l.location_name }}</option>{% endfor %}
+            </select></td>
+            <td><input name="quantity_{{ i }}" inputmode="decimal" placeholder="e.g. 50" aria-label="Quantity for line {{ i + 1 }}" value="{{ form.get('quantity_' ~ i, '') }}"></td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      <p class="sh-muted">Leave unused lines empty. Not sure what is in stock? See <a href="{{ url_for('inventory.stock_list') }}">Current stock</a>.</p>
+    </div>
+
+    <label class="wide">Notes (optional)
+      <textarea name="notes" rows="2" maxlength="1000">{{ form.get('notes', '') }}</textarea></label>
+    <div class="wide sh-actions">
+      <button class="sh-btn" type="submit">Record distribution</button>
+      <a class="sh-btn secondary" href="{{ url_for('distribution.history') }}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

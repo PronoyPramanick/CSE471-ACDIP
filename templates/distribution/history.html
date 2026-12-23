@@ -1,0 +1,45 @@
+{% extends "inventory/base.html" %}
+{% block title %}Distribution history{% endblock %}
+{% block heading %}Relief distribution{% endblock %}
+{% block intro %}<p>Distribution history, newest first (latest {{ limit }}).</p>{% endblock %}
+{% block content %}
+<div class="sh-actions" style="margin-bottom:16px">
+  <a class="sh-btn" href="{{ url_for('distribution.new') }}">+ Record distribution</a>
+  <a class="sh-btn secondary" href="{{ url_for('distribution.compare') }}">Compare with inventory</a>
+</div>
+<form class="sh-filters" method="get">
+  <label>Area
+    <select name="area"><option value="">All areas</option>
+      {% for a in areas %}<option value="{{ a.id }}" {{ 'selected' if a.id|string == sel_area }}>{{ a.area_name }}</option>{% endfor %}
+    </select></label>
+  <label>Item
+    <select name="item"><option value="">All items</option>
+      {% for i in items %}<option value="{{ i.id }}" {{ 'selected' if i.id|string == sel_item }}>{{ i.item_name }}</option>{% endfor %}
+    </select></label>
+  <label>From <input type="date" name="from" value="{{ date_from }}"></label>
+  <label>To <input type="date" name="to" value="{{ date_to }}"></label>
+  <button class="sh-btn" type="submit">Filter</button>
+  <a class="sh-btn secondary" href="{{ url_for('distribution.history') }}">Reset</a>
+</form>
+<div class="sh-card">
+  <div class="sh-table-wrap">
+    <table class="sh-table">
+      <thead><tr><th>Date</th><th>Code</th><th>Area served</th><th>Responsible</th><th>Items distributed</th><th></th></tr></thead>
+      <tbody>
+      {% for d in rows %}
+        <tr>
+          <td>{{ d.distribution_date|dist_date }}</td>
+          <td>{{ d.distribution_code }}</td>
+          <td>{{ d.area.area_name if d.area else '-' }}</td>
+          <td>{{ d.responsible_team }}{% if d.organization %}<span class="sh-note">{{ d.organization.organization_name }}</span>{% endif %}</td>
+          <td>{% for l in d.lines %}{{ l.item.item_name }}: {{ l.quantity|inv_qty }} {{ l.item.unit_name }}{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
+          <td><a class="sh-btn small secondary" href="{{ url_for('distribution.detail', distribution_id=d.id) }}">View</a></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6">No distributions recorded{% if sel_area or sel_item or date_from or date_to %} for this filter{% endif %}. Use "Record distribution".</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

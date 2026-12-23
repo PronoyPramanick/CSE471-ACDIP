@@ -1,0 +1,53 @@
+{% extends "inventory/base.html" %}
+{% block title %}Inventory vs distributions{% endblock %}
+{% block heading %}Inventory vs distributions{% endblock %}
+{% block intro %}<p>Stock still available compared with what has been distributed. Use the dates and area to look at a period.</p>{% endblock %}
+{% block content %}
+<form class="sh-filters" method="get">
+  <label>Area
+    <select name="area"><option value="">All areas</option>
+      {% for a in areas %}<option value="{{ a.id }}" {{ 'selected' if a.id|string == sel_area }}>{{ a.area_name }}</option>{% endfor %}
+    </select></label>
+  <label>From <input type="date" name="from" value="{{ date_from }}"></label>
+  <label>To <input type="date" name="to" value="{{ date_to }}"></label>
+  <button class="sh-btn" type="submit">Apply</button>
+  <a class="sh-btn secondary" href="{{ url_for('distribution.compare') }}">Reset</a>
+  <a class="sh-btn secondary" href="{{ url_for('distribution.history') }}">History</a>
+</form>
+<div class="sh-card">
+  <div class="sh-table-wrap">
+    <table class="sh-table">
+      <thead><tr><th>Item</th><th class="inv-num">Available now (all locations)</th><th class="inv-num">Distributed (this filter)</th><th class="inv-num">Distributed (all time)</th><th class="inv-num">Share distributed</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+        <tr>
+          <td>{{ r.item.item_name }}</td>
+          <td class="inv-num">{{ r.on_hand|inv_qty }} {{ r.item.unit_name }}</td>
+          <td class="inv-num">{{ r.given|inv_qty }} {{ r.item.unit_name }}</td>
+          <td class="inv-num">{{ r.all_time|inv_qty }} {{ r.item.unit_name }}</td>
+          <td class="inv-num">{% if r.share is none %}-{% else %}{{ '%.0f'|format(r.share) }}%{% endif %}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5">No relief items yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="sh-muted">Share distributed = distributed in this filter / (distributed + available now).</p>
+</div>
+<h2 style="margin:22px 0 10px">Distributed by area</h2>
+<div class="sh-card">
+  <div class="sh-table-wrap">
+    <table class="sh-table">
+      <thead><tr><th>Area</th><th>Item</th><th class="inv-num">Quantity distributed</th></tr></thead>
+      <tbody>
+      {% for area_name, item_name, unit, qty in by_area %}
+        <tr><td>{{ area_name }}</td><td>{{ item_name }}</td><td class="inv-num">{{ qty|inv_qty }} {{ unit }}</td></tr>
+      {% else %}
+        <tr><td colspan="3">No distributions recorded for this filter.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

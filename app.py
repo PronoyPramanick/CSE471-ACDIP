@@ -71,6 +71,11 @@ from inventory import inventory_bp  # noqa: E402
 
 app.register_blueprint(inventory_bp)
 
+# Relief Distribution Management (see distribution.py)
+from distribution import distribution_bp  # noqa: E402
+
+app.register_blueprint(distribution_bp)
+
 
 # Existing users table
 class User(db.Model):
