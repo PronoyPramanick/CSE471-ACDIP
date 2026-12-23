@@ -1,0 +1,49 @@
+
+{% extends "damage/base.html" %}
+{% block title %}Donation and NGO Administration{% endblock %}
+{% block body %}
+<h1>Donation and NGO Administration</h1>
+
+<h2 class="mt-4">Donation Records</h2>
+{% for donation in donations %}
+<div class="panel mb-2">
+    <strong>{{ donation.item_type }}</strong>
+    — Quantity: {{ donation.quantity }}
+    — Date: {{ donation.donation_date }}
+    <p>
+        Donor: {{ donation.donor_name or "Not provided" }} |
+        Organization: {{ donation.donor_organization or "Not provided" }}
+    </p>
+    <p>Private contact: {{ donation.contact_details or "Not provided" }}</p>
+</div>
+{% else %}
+<p>No donation records submitted yet.</p>
+{% endfor %}
+
+<h2 class="mt-4">NGO Verification</h2>
+{% for ngo in ngos %}
+<div class="panel mb-3">
+    <h3>{{ ngo.name }}</h3>
+    <p>Service areas: {{ ngo.service_areas }}</p>
+    <p>Assistance types: {{ ngo.assistance_types }}</p>
+    <p>Status: {{ "Verified" if ngo.is_verified else "Pending verification" }}</p>
+
+    <form method="post"
+          action="{{ url_for('donation_ngo.verify_ngo', ngo_id=ngo.id) }}">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <button class="btn btn-primary" type="submit">Verify and publish</button>
+    </form>
+
+    {% if ngo.is_verified %}
+    <form method="post"
+          action="{{ url_for('donation_ngo.unverify_ngo', ngo_id=ngo.id) }}"
+          class="mt-2">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <button class="btn btn-outline-danger" type="submit">Remove from directory</button>
+    </form>
+    {% endif %}
+</div>
+{% else %}
+<p>No NGO submissions yet.</p>
+{% endfor %}
+{% endblock %}

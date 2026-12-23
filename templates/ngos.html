@@ -1,0 +1,105 @@
+@'
+{% extends "damage/base.html" %}
+{% block title %}NGO Directory{% endblock %}
+{% block body %}
+<h1>Verified NGO and Relief Organization Directory</h1>
+
+{% for ngo in ngos %}
+<div class="panel mb-3">
+    <h3>{{ ngo.organization_name }}</h3>
+    <p>{{ ngo.description or "" }}</p>
+    <p><strong>Service areas:</strong> {{ ngo.service_areas or "Not specified" }}</p>
+
+    {% if ngo.public_contact_allowed %}
+        {% if ngo.contact_person %}<p>Contact person: {{ ngo.contact_person }}</p>{% endif %}
+        {% if ngo.contact_phone %}<p>Phone: {{ ngo.contact_phone }}</p>{% endif %}
+        {% if ngo.contact_email %}<p>Email: {{ ngo.contact_email }}</p>{% endif %}
+        {% if ngo.website_url %}<p>Website: {{ ngo.website_url }}</p>{% endif %}
+    {% else %}
+        <p>Contact details are not publicly shared.</p>
+    {% endif %}
+</div>
+{% else %}
+<p>No verified organizations are currently listed.</p>
+{% endfor %}
+
+<hr>
+<h2>Submit an NGO / Relief Organization</h2>
+<p>Submissions are reviewed by authorized staff before publication.</p>
+
+<form method="post" class="panel">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+
+    <label>Organization name
+        <input class="form-control" name="organization_name" required maxlength="200">
+    </label>
+
+    <label>Contact person
+        <input class="form-control" name="contact_person" maxlength="150">
+    </label>
+
+    <label>Contact phone
+        <input class="form-control" name="contact_phone" maxlength="30">
+    </label>
+
+    <label>Contact email
+        <input class="form-control" type="email" name="contact_email" maxlength="255">
+    </label>
+
+    <label>Website
+        <input class="form-control" type="url" name="website_url">
+    </label>
+
+   <label>Service districts (select one or more)</label>
+
+<details class="district-dropdown">
+    <summary>Select service districts</summary>
+
+    <div class="district-options">
+        {% for area in areas %}
+        <label class="district-option">
+            <input type="checkbox" name="area_ids" value="{{ area.id }}">
+            {{ area.area_name }}
+        </label>
+        {% endfor %}
+    </div>
+</details>
+
+    <label>Assistance types / services offered
+        <textarea class="form-control" name="description"
+                  placeholder="Example: Food, drinking water, medical support, shelter"></textarea>
+    </label>
+
+    <label class="mt-2">
+        <input type="checkbox" name="public_contact_allowed">
+        I give permission to display the contact details publicly.
+    </label>
+
+    <button class="btn btn-primary mt-3" type="submit">Submit organization</button>
+</form>
+{% endblock %}
+'@ | Set-Content templates\ngos.html -Encoding UTF8
+<style>
+.district-dropdown {
+    border: 1px solid #ced4da;
+    border-radius: 6px;
+    padding: 10px;
+    max-width: 500px;
+}
+
+.district-dropdown summary {
+    cursor: pointer;
+}
+
+.district-options {
+    max-height: 220px;
+    overflow-y: auto;
+    margin-top: 12px;
+}
+
+.district-option {
+    display: block;
+    padding: 5px;
+    cursor: pointer;
+}
+</style>

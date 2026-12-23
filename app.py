@@ -23,7 +23,7 @@ from missing_found import bp as person_reports_bp
 from volunteer import Application as VolunteerApplication, bp as volunteer_bp
 from extensions import db
 from disaster_intel import historical_dashboard_data, recent_disaster_news
-
+from donation_ngo import bp as donation_ngo_bp
 load_dotenv()
 
 app = Flask(__name__)
@@ -226,7 +226,7 @@ class AffectedAreaHistory(db.Model):
 app.register_blueprint(damage_bp)
 app.register_blueprint(volunteer_bp)
 app.register_blueprint(person_reports_bp)
-
+app.register_blueprint(donation_ngo_bp)
 
 
 # Rescue Request model
@@ -436,7 +436,7 @@ def submit_rescue_request():
 @app.route("/admin/rescue-requests", methods=["GET", "POST"])
 @staff_only
 def admin_rescue_requests():
-      if request.method == "POST":
+    if request.method == "POST":
         reference_code = request.form.get("reference_code", "").strip()
         new_status = request.form.get("request_status", "").strip()
 
