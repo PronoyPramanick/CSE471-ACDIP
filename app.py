@@ -18,6 +18,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from google import genai
 
 from damage import Area, bp as damage_bp, staff_only
+from community import bp as community_bp
 from disaster_weather import forecast_for_area
 from missing_found import bp as person_reports_bp
 from volunteer import Application as VolunteerApplication, bp as volunteer_bp
@@ -232,6 +233,7 @@ app.register_blueprint(damage_bp)
 app.register_blueprint(volunteer_bp)
 app.register_blueprint(person_reports_bp)
 app.register_blueprint(donation_ngo_bp)
+app.register_blueprint(community_bp)
 
 
 # Rescue Request model
@@ -473,21 +475,21 @@ def admin_rescue_requests():
 
         return redirect(url_for("admin_rescue_requests"))
 
-      requests_list = RescueRequest.query.order_by(
-          case(
-              (func.coalesce(RescueRequest.staff_priority_level, RescueRequest.priority_level) == "CRITICAL", 0),
-              (func.coalesce(RescueRequest.staff_priority_level, RescueRequest.priority_level) == "HIGH", 1),
-              (func.coalesce(RescueRequest.staff_priority_level, RescueRequest.priority_level) == "MEDIUM", 2),
-              (func.coalesce(RescueRequest.staff_priority_level, RescueRequest.priority_level) == "LOW", 3),
-              else_=4,
-          ),
-          RescueRequest.submitted_at.asc()
-      ).all()
+    requests_list = RescueRequest.query.order_by(
+        case(
+            (func.coalesce(RescueRequest.staff_priority_level, RescueRequest.priority_level) == "CRITICAL", 0),
+            (func.coalesce(RescueRequest.staff_priority_level, RescueRequest.priority_level) == "HIGH", 1),
+            (func.coalesce(RescueRequest.staff_priority_level, RescueRequest.priority_level) == "MEDIUM", 2),
+            (func.coalesce(RescueRequest.staff_priority_level, RescueRequest.priority_level) == "LOW", 3),
+            else_=4,
+        ),
+        RescueRequest.submitted_at.asc()
+    ).all()
 
-      return render_template(
-          "rescue_admin.html",
-          requests_list=requests_list
-      )
+    return render_template(
+        "rescue_admin.html",
+        requests_list=requests_list
+    )
 
 # LOGIN
 @app.route("/", methods=["GET", "POST"])

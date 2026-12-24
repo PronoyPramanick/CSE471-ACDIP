@@ -1,0 +1,13 @@
+{% extends "community/base.html" %}{% block title %}Request community help{% endblock %}{% block body %}
+<h1 class="h3">Request community help</h1>
+<p>Tell us what your community needs. No account is needed. Staff check every request before it can appear on the public help board.</p>
+<div class="cn-note cn-note-danger" role="note"><strong>Not an emergency form.</strong> If someone is in immediate danger, call <a href="tel:999">999</a> or <a href="{{ url_for('rescue_request') }}">request rescue</a>. Submitting here does not guarantee that help will arrive.</div>
+{% if errors %}<div class="alert alert-danger" role="alert">{% for e in errors %}<div>{{ e }}</div>{% endfor %}</div>{% endif %}
+<form method="post" class="panel row g-3" novalidate>{% set f = request.form %}<input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<div class="cn-trap" aria-hidden="true"><label>Leave this empty<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+<label class="col-md-6">What is needed? *<select class="form-select" name="need_category" required><option value="">Choose one</option>{% for code, label in categories.items() %}<option value="{{ code }}" {{ 'selected' if f.need_category == code }}>{{ label }}</option>{% endfor %}</select></label>
+<label class="col-md-6">District *<select class="form-select" name="area_id" required><option value="">Choose one</option>{% for a in areas %}<option value="{{ a.id }}" {{ 'selected' if f.area_id == a.id|string }}>{{ a.area_name }}</option>{% endfor %}</select></label>
+<label class="col-12">Location or landmark *<input class="form-control" name="location_text" minlength="5" maxlength="500" value="{{ f.location_text }}" placeholder="Village, union or a nearby landmark" required></label>
+<label class="col-12">Describe the need *<textarea class="form-control" name="need_description" rows="5" minlength="10" maxlength="2000" required placeholder="What is needed, roughly how many people, and how urgent it is">{{ f.need_description }}</textarea>
+<span class="form-text">Do not write phone numbers, bank or mobile-banking numbers, or other private details. This text may be shown publicly once staff verify it. Staff will never ask you to send money.</span></label>
+<div class="col-12 d-flex gap-2 flex-wrap"><button class="btn btn-primary">Submit request</button><a class="btn btn-outline-secondary" href="{{ url_for('community.board') }}">View help board</a></div></form>{% endblock %}

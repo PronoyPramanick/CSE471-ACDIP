@@ -1,0 +1,19 @@
+{% extends "community/base.html" %}{% block title %}Review community needs{% endblock %}{% block body %}
+<h1 class="h3">Review community needs</h1><p>Verify each request before it is shown on the public help board.</p>
+<div class="cn-tabs" role="tablist" aria-label="Filter by status">
+  <a class="{{ 'on' if not status }}" href="{{ url_for('community.staff_list', status='', category=category, district=sel_district) }}">All <b>{{ counts.values()|sum }}</b></a>
+  {% for s in statuses %}<a class="{{ 'on' if s == status }}" href="{{ url_for('community.staff_list', status=s, category=category, district=sel_district) }}">{{ s|need_label }} <b>{{ counts.get(s, 0) }}</b></a>{% endfor %}
+</div>
+<form method="get" class="panel row g-2 align-items-end mb-3"><input type="hidden" name="status" value="{{ status }}">
+<label class="col-md-3">District<select class="form-select" name="district"><option value="">All districts</option>{% for d in districts %}<option value="{{ d.id }}" {{ 'selected' if d.id|string == sel_district }}>{{ d.area_name }}</option>{% endfor %}</select></label>
+<label class="col-md-3">Type of need<select class="form-select" name="category"><option value="">All types</option>{% for code, label in categories.items() %}<option value="{{ code }}" {{ 'selected' if code == category }}>{{ label }}</option>{% endfor %}</select></label>
+<label class="col-md-3">Reference<input class="form-control" name="ref" value="{{ ref }}" maxlength="30" placeholder="CN-..."></label>
+<div class="col-md-3 d-flex gap-2"><button class="btn btn-primary flex-fill">Filter</button><a class="btn btn-outline-secondary" href="{{ url_for('community.staff_list') }}">Reset</a></div></form>
+<div class="panel p-0 overflow-hidden"><div class="table-responsive"><table class="table table-hover align-middle mb-0 cn-table">
+<thead><tr><th>Reference</th><th>Need</th><th>District / location</th><th>Submitted</th><th>Status</th><th></th></tr></thead><tbody>
+{% for n in needs %}<tr><td><code>{{ n.reference_code }}</code></td><td>
+    {{ n.need_category|need_category }}
+    <div class="small text-muted">{{ n.need_description|truncate(70) }}</div>
+</td><td><strong>{{ n.area.area_name if n.area else '-' }}</strong><div class="small text-muted">{{ n.location_text|truncate(70) }}</div></td><td class="small">{{ n.submitted_at|need_dt }}</td><td><span class="cn-badge cn-{{ n.review_status|lower }}">{{ n.review_status|need_label }}</span></td><td class="text-end"><a class="btn btn-sm btn-primary" href="{{ url_for('community.review', need_id=n.id) }}">Review</a></td></tr>
+{% else %}<tr><td colspan="6" class="text-center text-muted py-4">No requests match these filters.</td></tr>{% endfor %}
+</tbody></table></div></div>{% endblock %}

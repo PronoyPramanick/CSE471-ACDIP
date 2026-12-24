@@ -1,0 +1,44 @@
+/* Community Needs & Verified Help Board. Builds on theme.css, brand_ui.css and Bootstrap. */
+body{background:#f3f6f8;color:#10243d}
+.top{background:#10243d}
+.top a.cn-active{font-weight:700;text-decoration:underline;text-underline-offset:6px}
+.btn-primary{background:#0d7f5c;border-color:#0d7f5c}
+.btn-primary:hover,.btn-primary:focus{background:#0b6c4e;border-color:#0b6c4e}
+.panel{background:#fff;border:1px solid #dce4ea;border-radius:10px;padding:1.25rem}
+.cn-main{max-width:980px}
+.cn-note{margin:0 0 1rem;padding:.8rem 1rem;border:1px solid #f1deaa;border-radius:8px;background:#fff8e6;color:#6f5200;font-size:.9rem;line-height:1.5}
+.cn-note-danger{border-color:#f0c4c4;background:#fdf0f0;color:#8a2c2c}
+.cn-trap{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.cn-kicker{color:#5a7188;font-size:.78rem;font-weight:700;letter-spacing:.06em}
+.cn-badge{display:inline-block;padding:.25rem .65rem;border-radius:999px;font-size:.75rem;font-weight:700;white-space:nowrap;background:#e8eef3;color:#38536f}
+.cn-pending{background:#fff3d6;color:#8a5d00}
+.cn-verified{background:#e4f6ee;color:#0d6b4d}
+.cn-rejected{background:#fbe9e9;color:#a43d3d}
+.cn-duplicate{background:#ece9fb;color:#51459b}
+.cn-resolved{background:#e3eefb;color:#245b9c}
+.cn-flag{background:#fde8d8;color:#9a4a10}
+.cn-cat{display:inline-block;padding:.25rem .7rem;border-radius:8px;background:#eef3f7;color:#17324e;font-size:.8rem;font-weight:700}
+.cn-cat-food{background:#fdf0dc;color:#8a5a00}
+.cn-cat-drinking_water{background:#e1f0fb;color:#17588c}
+.cn-cat-medicine{background:#fbe6ec;color:#a02b4c}
+.cn-cat-transport{background:#ebeafb;color:#473fa0}
+.cn-cat-temporary_shelter{background:#e4f6ee;color:#0d6b4d}
+.cn-card{display:flex;flex-direction:column}
+.cn-loc{color:#4b6178;font-size:.92rem}
+.cn-desc{white-space:pre-line;overflow-wrap:anywhere}
+.cn-success{display:flex;gap:1rem;align-items:flex-start;margin-bottom:1.25rem;padding:1.25rem;border:1px solid #bfe3d3;border-radius:10px;background:#effaf5}
+.cn-check{display:grid;place-items:center;flex:none;width:42px;height:42px;border-radius:50%;background:#0d7f5c;color:#fff;font-size:1.3rem}
+.cn-ref{display:inline-block;padding:.5rem 1rem;border:1.5px dashed #0d7f5c;border-radius:8px;background:#fff;color:#0b4f3a;font-family:ui-monospace,Consolas,monospace;font-size:1.25rem;font-weight:700;letter-spacing:.06em;user-select:all}
+.cn-tabs{display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:1rem}
+.cn-tabs a{padding:.4rem .8rem;border:1px solid #d5dfe8;border-radius:999px;background:#fff;color:#38536f;font-size:.85rem;font-weight:600;text-decoration:none}
+.cn-tabs a b{margin-left:.25rem;color:#0d7f5c}
+.cn-tabs a.on{border-color:#0d7f5c;background:#eff9f5;color:#0b6c4e}
+.cn-table th{background:#f7f9fb;color:#38536f;font-size:.8rem;white-space:nowrap}
+.cn-dl{display:grid;grid-template-columns:170px minmax(0,1fr);gap:.5rem 1rem;margin:0}
+.cn-dl dt{color:#5a7188;font-size:.85rem;font-weight:600}
+.cn-dl dd{margin:0}
+.cn-dup{padding:.6rem 0;border-bottom:1px solid #eef2f5}
+.cn-dup:last-child{border-bottom:0}
+.cn-history{margin:0;padding-left:1.1rem}
+.cn-history li{padding:.4rem 0}
+@media(max-width:600px){.cn-dl{grid-template-columns:1fr;gap:.15rem}.cn-dl dd{margin-bottom:.6rem}}
