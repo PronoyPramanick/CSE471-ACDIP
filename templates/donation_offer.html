@@ -1,0 +1,40 @@
+{% extends "damage/base.html" %}
+{% block title %}Offer a relief donation{% endblock %}
+{% block body %}
+<h1>Offer a relief donation</h1>
+<p>Offer physical relief supplies to the response team. Staff will contact you to arrange receipt. Submitting this offer does not immediately add stock to inventory.</p>
+<form method="post" class="panel">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <label>Item type
+    <input class="form-control" name="item_type" maxlength="150" required placeholder="Rice, bottled water, blankets">
+  </label>
+  <label>Quantity
+    <input class="form-control" type="number" name="quantity" min="0.001" step="0.001" required>
+  </label>
+  <label>Unit
+    <input class="form-control" name="unit_name" maxlength="40" required placeholder="kg, boxes, pieces">
+  </label>
+  <label>When can you provide it?
+    <input class="form-control" type="date" name="available_date" min="{{ today }}" value="{{ today }}" required>
+  </label>
+  <label>Your name
+    <input class="form-control" value="{{ user.name }}" readonly>
+  </label>
+  <label>Phone or email for staff follow-up
+    <input class="form-control" name="donor_contact" maxlength="100" value="{{ user.phone or user.email }}" required>
+  </label>
+  <label>Notes for staff
+    <textarea class="form-control" name="notes" maxlength="2000"></textarea>
+  </label>
+  <button class="btn btn-primary mt-3" type="submit">Submit donation offer</button>
+</form>
+
+<h2 class="mt-4">My donation offers</h2>
+{% for offer in offers %}
+<div class="panel mb-2">
+  <strong>{{ offer.item_type }}</strong> — {{ offer.quantity }} {{ offer.unit_name }}
+  <p>Available: {{ offer.available_date }} · Status: {{ offer.status|title }}</p>
+  {% if offer.staff_notes %}<p>Staff note: {{ offer.staff_notes }}</p>{% endif %}
+</div>
+{% else %}<p>You have not submitted a donation offer yet.</p>{% endfor %}
+{% endblock %}

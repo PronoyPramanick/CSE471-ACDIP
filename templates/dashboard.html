@@ -18,19 +18,26 @@
       <span class="bangla-brand-name">সুরক্ষা</span>
     </a>
     <nav class="feature-top-nav" aria-label="Feature navigation">
-      <a href="{{ url_for('alerts_dashboard') }}">Disaster alerts</a>
-      <a href="{{ url_for('affected_areas') }}">Affected areas &amp; severity</a>
+      <a href="{{ url_for('disaster_alerts.alerts_dashboard') }}">Disaster alerts</a>
+      <a href="{{ url_for('affected_area_info.affected_areas') }}">Affected areas &amp; severity</a>
       <a href="{{ url_for('chatbot') }}">AI safety chatbot</a>
-      <a href="{{ url_for('disaster_dashboard') }}">Disaster news</a>
+      <a href="{{ url_for('disaster_news.disaster_dashboard') }}">Disaster news</a>
       <a href="{{ url_for('person_reports.index') }}">Missing &amp; found</a>
       {% if session.get('user_role') == 'citizen' %}<a href="{{ url_for('person_reports.my_reports') }}">My reports</a>{% endif %}
       <a href="{{ url_for('rescue_request') }}">Request rescue</a>
       <a href="{{ url_for('rescue_track') }}">Track rescue</a>
+      <a href="{{ url_for('donation_ngo.ngos') }}">NGO directory</a>
+      <a href="{{ url_for('recovery.dashboard') }}">Recovery updates</a>
+      {% if session.get('user_role') == 'citizen' %}<a href="{{ url_for('citizen_donations.offer') }}">Offer a donation</a>{% endif %}
       {% if session.get('user_role') == 'admin' %}<a href="{{ url_for('shelters.staff_list') }}">Manage shelters</a>
       <a href="{{ url_for('volunteer.staff_list') }}">Manage volunteers</a>
       <a href="{{ url_for('inventory.stock_list') }}">Relief inventory</a>
       <a href="{{ url_for('distribution.history') }}">Relief distribution</a>
+      <a href="{{ url_for('donation_ngo.donations') }}">Record donation</a>
+      <a href="{{ url_for('donation_ngo.admin_records') }}">Donation &amp; NGO review</a>
+      <a href="{{ url_for('citizen_donations.review_queue') }}">Citizen donation offers</a>
       <a href="{{ url_for('admin_rescue_requests') }}">Manage rescue requests</a>
+      <a href="{{ url_for('recovery.manage') }}">Manage recovery</a>
       {% else %}<a href="{{ url_for('shelters.shelter_list') }}">Shelter information</a>{% endif %}
       <a href="{{ url_for('damage.submit') }}">Report damage</a>
       {% if session.get('user_role') == 'citizen' %}<a href="{{ url_for('volunteer.apply') }}">Volunteer application</a>{% elif session.get('user_role') == 'volunteer' %}<a href="{{ url_for('volunteer.my_application') }}">My volunteer application</a>{% endif %}
@@ -55,16 +62,16 @@
       <div class="response-card-heading"><div><p class="dashboard-about-kicker">STAY INFORMED</p><h2 id="official-alerts-title">Official alerts</h2></div><span class="verified-chip">Staff verified</span></div>
       <div class="response-district-chips"><a class="{{ 'selected' if not alert_category_filter }}" href="{{ url_for('dashboard') }}">All alerts</a><a class="{{ 'selected' if alert_category_filter == 'flood' }}" href="{{ url_for('dashboard', category='flood') }}">Flood</a><a class="{{ 'selected' if alert_category_filter == 'cyclone' }}" href="{{ url_for('dashboard', category='cyclone') }}">Cyclone</a></div>
       {% if recent_alerts %}<div class="response-alert-list">
-        {% for alert in recent_alerts %}<a class="response-alert-card severity-{{ alert.severity|lower }}" href="{{ url_for('alert_detail', alert_id=alert.id) }}">
-          <div class="response-alert-meta"><span class="response-severity-chip">{{ alert.severity|title }} ? {{ alert.category|title }}</span><time datetime="{{ (alert.published_at or alert.created_at).isoformat() }}">{{ (alert.published_at or alert.created_at).strftime('%d %b, %H:%M') }} UTC</time></div>
+        {% for alert in recent_alerts %}<a class="response-alert-card severity-{{ alert.severity|lower }}" href="{{ url_for('disaster_alerts.alert_detail', alert_id=alert.id) }}">
+          <div class="response-alert-meta"><span class="response-severity-chip">{{ alert.severity|title }} · {{ alert.category|title }}</span><span class="response-status-chip status-{{ alert.status }}">{{ alert.status|title }}</span><time datetime="{{ (alert.published_at or alert.created_at).isoformat() }}">{{ (alert.published_at or alert.created_at).strftime('%d %b, %H:%M') }} UTC</time></div>
           <strong>{{ alert.title }}</strong><span>{{ alert.location }}</span><p>{{ alert.details|truncate(115) }}</p>
         </a>{% endfor %}
-      </div>{% else %}<div class="response-empty"><span aria-hidden="true">?</span><strong>No active alerts</strong><p>No published staff-verified alerts right now.</p></div>{% endif %}
-      <a class="response-card-link" href="{{ url_for('alerts_dashboard') }}">View all alerts <span aria-hidden="true">?</span></a>
+      </div>{% else %}<div class="response-empty"><span aria-hidden="true">?</span><strong>No alerts available</strong><p>No staff-verified alerts have been published yet.</p></div>{% endif %}
+      <a class="response-card-link" href="{{ url_for('disaster_alerts.alerts_dashboard') }}">View all alerts <span aria-hidden="true">?</span></a>
     </aside>
 
     <section class="response-map-card" aria-labelledby="dashboard-situation-map-title">
-      <div class="response-map-heading"><div><p class="dashboard-about-kicker">BANGLADESH RESPONSE MAP</p><h2 id="dashboard-situation-map-title">District situation &amp; shelters</h2><p>Staff-verified affected-area reports. Severity is not a live prediction.</p></div><a href="{{ url_for('affected_areas') }}">Situation tracker</a></div>
+      <div class="response-map-heading"><div><p class="dashboard-about-kicker">BANGLADESH RESPONSE MAP</p><h2 id="dashboard-situation-map-title">District situation &amp; shelters</h2><p>Staff-verified affected-area reports. Severity is not a live prediction.</p></div><a href="{{ url_for('affected_area_info.affected_areas') }}">Situation tracker</a></div>
       <div class="response-map-legend"><span><i class="situation-critical"></i>Critical</span><span><i class="situation-high"></i>High</span><span><i class="situation-moderate"></i>Moderate</span><span><i class="situation-low"></i>Low</span></div>
       <div id="dashboard-situation-map" role="region" aria-label="OpenStreetMap showing affected districts and severity"></div>
       {% if not situation_map_points %}<p class="map-disclaimer">Affected areas with saved coordinates will appear here.</p>{% endif %}
@@ -88,9 +95,13 @@
   </section>
   <main class="button-only-dashboard">
     <nav class="dashboard-features" aria-label="SURAKSHA features">
-      <a class="feature-button feature-alerts" href="{{ url_for('alerts_dashboard') }}"><span class="feature-icon" aria-hidden="true">!</span><span><strong>Disaster alerts</strong><small>Current warnings and updates</small></span><b aria-hidden="true">&#8594;</b></a>
-      <a class="feature-button feature-alerts" href="{{ url_for('affected_areas') }}"><span class="feature-icon" aria-hidden="true">&#9673;</span><span><strong>Affected areas &amp; severity</strong><small>Staff-verified district conditions</small></span><b aria-hidden="true">&#8594;</b></a>
-      <a class="feature-button feature-news" href="{{ url_for('disaster_dashboard') }}"><span class="feature-icon" aria-hidden="true">&#9675;</span><span><strong>Disaster news</strong><small>News and past statistics</small></span><b aria-hidden="true">&#8594;</b></a>
+      <a class="feature-button feature-alerts" href="{{ url_for('disaster_alerts.alerts_dashboard') }}"><span class="feature-icon" aria-hidden="true">!</span><span><strong>Disaster alerts</strong><small>Current warnings and updates</small></span><b aria-hidden="true">&#8594;</b></a>
+      <a class="feature-button feature-shelters" href="{{ url_for('donation_ngo.ngos') }}"><span class="feature-icon" aria-hidden="true">&#10010;</span><span><strong>Donation &amp; NGO directory</strong><small>Browse verified relief organizations and their service areas</small></span><b aria-hidden="true">&#8594;</b></a>
+      <a class="feature-button feature-shelters" href="{{ url_for('recovery.dashboard') }}"><span class="feature-icon" aria-hidden="true">&#8635;</span><span><strong>Recovery &amp; rehabilitation</strong><small>View verified rebuilding and restoration progress</small></span><b aria-hidden="true">&#8594;</b></a>
+      <a class="feature-button feature-shelters" href="{{ url_for('recovery.manage') }}"><span class="feature-icon" aria-hidden="true">&#9881;</span><span><strong>Manage recovery</strong><small>Staff page: create activities and update recovery progress</small></span><b aria-hidden="true">&#8594;</b></a>
+      {% if session.get('user_role') == 'citizen' %}<a class="feature-button feature-shelters" href="{{ url_for('citizen_donations.offer') }}"><span class="feature-icon" aria-hidden="true">&#10010;</span><span><strong>Offer a donation</strong><small>Tell staff what relief supplies you can provide</small></span><b aria-hidden="true">&#8594;</b></a>{% endif %}
+      <a class="feature-button feature-alerts" href="{{ url_for('affected_area_info.affected_areas') }}"><span class="feature-icon" aria-hidden="true">&#9673;</span><span><strong>Affected areas &amp; severity</strong><small>Staff-verified district conditions</small></span><b aria-hidden="true">&#8594;</b></a>
+      <a class="feature-button feature-news" href="{{ url_for('disaster_news.disaster_dashboard') }}"><span class="feature-icon" aria-hidden="true">&#9675;</span><span><strong>Disaster news</strong><small>News and past statistics</small></span><b aria-hidden="true">&#8594;</b></a>
       <a class="feature-button feature-news" href="{{ url_for('chatbot') }}"><span class="feature-icon" aria-hidden="true">&#10024;</span><span><strong>AI safety chatbot</strong><small>Ask for disaster preparedness and safety guidance</small></span><b aria-hidden="true">&#8594;</b></a>
       <a class="feature-button feature-people" href="{{ url_for('person_reports.index') }}"><span class="feature-icon" aria-hidden="true">&#9825;</span><span><strong>Missing &amp; found</strong><small>Search submitted reports</small></span><b aria-hidden="true">&#8594;</b></a>
       {% if session.get('user_role') == 'citizen' %}<a class="feature-button feature-people" href="{{ url_for('person_reports.my_reports') }}"><span class="feature-icon" aria-hidden="true">&#9998;</span><span><strong>My person reports</strong><small>View and edit reports you submitted</small></span><b aria-hidden="true">&#8594;</b></a>{% endif %}
@@ -101,6 +112,10 @@
         <a class="feature-button feature-shelters" href="{{ url_for('shelters.staff_list') }}"><span class="feature-icon" aria-hidden="true">&#8982;</span><span><strong>Manage shelters</strong><small>Manage shelters and facilities</small></span><b aria-hidden="true">&#8594;</b></a>
         <a class="feature-button feature-shelters" href="{{ url_for('inventory.stock_list') }}"><span class="feature-icon" aria-hidden="true">&#9638;</span><span><strong>Relief inventory</strong><small>Track relief stock and shortages</small></span><b aria-hidden="true">&#8594;</b></a>
         <a class="feature-button feature-shelters" href="{{ url_for('distribution.history') }}"><span class="feature-icon" aria-hidden="true">&#10148;</span><span><strong>Relief distribution</strong><small>Record and review distributions</small></span><b aria-hidden="true">&#8594;</b></a>
+        <a class="feature-button feature-shelters" href="{{ url_for('donation_ngo.donations') }}"><span class="feature-icon" aria-hidden="true">&#10010;</span><span><strong>Record donations</strong><small>Save donor, item, quantity, and storage details</small></span><b aria-hidden="true">&#8594;</b></a>
+        <a class="feature-button feature-shelters" href="{{ url_for('donation_ngo.admin_records') }}"><span class="feature-icon" aria-hidden="true">&#10003;</span><span><strong>Donation &amp; NGO review</strong><small>Review donation history and verify organizations</small></span><b aria-hidden="true">&#8594;</b></a>
+        <a class="feature-button feature-shelters" href="{{ url_for('citizen_donations.review_queue') }}"><span class="feature-icon" aria-hidden="true">&#10003;</span><span><strong>Citizen donation offers</strong><small>Review citizen offers and coordinate receipt</small></span><b aria-hidden="true">&#8594;</b></a>
+        <a class="feature-button feature-shelters" href="{{ url_for('recovery.manage') }}"><span class="feature-icon" aria-hidden="true">&#8635;</span><span><strong>Manage recovery activities</strong><small>Assign work, update progress, and verify public updates</small></span><b aria-hidden="true">&#8594;</b></a>
         <a class="feature-button feature-shelters" href="{{ url_for('admin_rescue_requests') }}"><span class="feature-icon" aria-hidden="true">&#9881;</span><span><strong>Manage rescue requests</strong><small>Review requests and update their status</small></span><b aria-hidden="true">&#8594;</b></a>
       {% else %}
         <a class="feature-button feature-shelters" href="{{ url_for('shelters.shelter_list') }}"><span class="feature-icon" aria-hidden="true">&#8982;</span><span><strong>Shelter information</strong><small>Find shelters and facilities</small></span><b aria-hidden="true">&#8594;</b></a>
