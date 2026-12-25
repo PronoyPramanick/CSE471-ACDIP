@@ -1,0 +1,17 @@
+{% extends "community/base.html" %}{% block title %}Verified help board{% endblock %}{% block body %}
+<div class="d-flex justify-content-between flex-wrap gap-2 align-items-start"><div><h1 class="h3 mb-1">Verified help board</h1><p class="mb-3">Community needs that authorized staff have reviewed and verified.</p></div><a class="btn btn-primary" href="{{ url_for('community.submit') }}">Request help</a></div>
+<div class="cn-note" role="note"><strong>How to read this board.</strong> "Verified" means staff reviewed the request. It does not guarantee that help will arrive. Never send money or personal banking details to anyone who contacts you about a request. Report suspicious messages to local authorities.</div>
+<form method="get" class="panel row g-2 align-items-end mb-3"><label class="col-md-4">District<select class="form-select" name="district"><option value="">All districts</option>{% for d in districts %}<option value="{{ d.id }}" {{ 'selected' if d.id|string == sel_district }}>{{ d.area_name }}</option>{% endfor %}</select></label>
+<label class="col-md-4">Type of need<select class="form-select" name="category"><option value="">All types</option>{% for code, label in categories.items() %}<option value="{{ code }}" {{ 'selected' if code == category }}>{{ label }}</option>{% endfor %}</select></label>
+<div class="col-md-4 d-flex gap-2"><button class="btn btn-primary flex-fill">Filter</button>{% if sel_district or category %}<a class="btn btn-outline-secondary" href="{{ url_for('community.board') }}">Clear</a>{% endif %}</div></form>
+<p class="text-muted small">{{ needs|length }} verified request{{ '' if needs|length == 1 else 's' }}{% if needs|length == 100 %} (showing the latest 100){% endif %}.</p>
+<div class="row g-3">
+{% for n in needs %}
+  <div class="col-md-6"><article class="panel cn-card h-100"><div class="d-flex justify-content-between align-items-start gap-2"><span class="cn-cat cn-cat-{{ n.need_category|lower }}">{{ n.need_category|need_category }}</span><span class="cn-badge cn-verified">Verified</span></div>
+  <h2 class="h6 mt-3 mb-1">{{ n.area.area_name if n.area else 'District not set' }}</h2><p class="cn-loc mb-2">{{ n.location_text }}</p>
+  <p class="cn-desc">{{ n.need_description }}</p>
+  <p class="text-muted small mb-0 mt-auto">Submitted {{ n.submitted_at|need_dt }}{% if n.verified_at %}<br>Verified {{ n.verified_at|need_dt }}{% endif %}</p></article></div>
+{% else %}
+  <div class="col-12"><div class="panel text-center py-5"><p class="mb-2"><strong>No verified requests match.</strong></p><p class="text-muted mb-0">Requests appear here after staff verify them. Try clearing the filters.</p></div></div>
+{% endfor %}
+</div>{% endblock %}

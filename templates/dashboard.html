@@ -120,6 +120,7 @@
       {% else %}
         <a class="feature-button feature-shelters" href="{{ url_for('shelters.shelter_list') }}"><span class="feature-icon" aria-hidden="true">&#8982;</span><span><strong>Shelter information</strong><small>Find shelters and facilities</small></span><b aria-hidden="true">&#8594;</b></a>
       {% endif %}
+      <a class="feature-button feature-people" href="{{ url_for('community.board') }}"><span class="feature-icon" aria-hidden="true">&#9829;</span><span><strong>Community help board</strong><small>Request help and see verified community needs</small></span><b aria-hidden="true">&#8594;</b></a>
       <a class="feature-button feature-damage" href="{{ url_for('damage.submit') }}"><span class="feature-icon" aria-hidden="true">&#9881;</span><span><strong>Report damage</strong><small>Send a damage report</small></span><b aria-hidden="true">&#8594;</b></a>
       {% if session.get('user_role') == 'citizen' %}<a class="feature-button feature-volunteer" href="{{ url_for('volunteer.apply') }}"><span class="feature-icon" aria-hidden="true">&#10010;</span><span><strong>Volunteer application</strong><small>Join the response team</small></span><b aria-hidden="true">&#8594;</b></a>{% elif session.get('user_role') == 'volunteer' %}<a class="feature-button feature-volunteer" href="{{ url_for('volunteer.my_application') }}"><span class="feature-icon" aria-hidden="true">&#10003;</span><span><strong>My volunteer application</strong><small>View your submitted details and status</small></span><b aria-hidden="true">&#8594;</b></a>{% endif %}
     </nav>

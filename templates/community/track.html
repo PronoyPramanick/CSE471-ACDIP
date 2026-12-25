@@ -1,0 +1,17 @@
+{% extends "community/base.html" %}{% block title %}Track a request{% endblock %}{% block body %}
+{% if is_new %}
+<div class="cn-success" role="status"><span class="cn-check" aria-hidden="true">&#10003;</span><div><h1 class="h4 mb-1">Your request was received</h1><p class="mb-2">Save this reference. It is the only way to check the status of your request.</p><div class="cn-ref">{{ need.reference_code }}</div></div></div>
+{% else %}
+<h1 class="h3">Track a community request</h1><p>Enter the reference you received when you submitted your request.</p>
+{% endif %}
+<form method="get" class="panel row g-2 align-items-end mb-3"><label class="col-sm-8">Reference code<input class="form-control" name="ref" value="{{ ref }}" maxlength="30" placeholder="CN-XXXXXXXXXX" required></label><div class="col-sm-4"><button class="btn btn-primary w-100">Check status</button></div></form>
+{% if ref and not need %}<div class="alert alert-warning" role="alert">No request was found for that reference. Check the code and try again.</div>{% endif %}
+{% if need %}
+<section class="panel cn-status" aria-label="Request status">
+  <div class="d-flex justify-content-between flex-wrap gap-2 align-items-start"><div><p class="cn-kicker mb-1">{{ need.reference_code }}</p><h2 class="h5 mb-0">{{ need.need_category|need_category }} &middot; {{ need.area.area_name if need.area else 'District not set' }}</h2></div><span class="cn-badge cn-{{ need.review_status|lower }}">{{ need.review_status|need_label }}</span></div>
+  <p class="mt-3 mb-2">{{ status_help[need.review_status] }}</p>
+  <p class="text-muted small mb-0">Submitted {{ need.submitted_at|need_dt }}.{% if need.review_status == 'VERIFIED' and need.verified_at %} Verified {{ need.verified_at|need_dt }}.{% endif %} Verification means staff reviewed the request. It does not guarantee that help will arrive.</p>
+  {% if need.review_status == 'VERIFIED' %}<p class="mt-3 mb-0"><a href="{{ url_for('community.board') }}">See it on the help board</a></p>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

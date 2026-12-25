@@ -1,0 +1,18 @@
+{% extends "community/base.html" %}{% block title %}Review {{ n.reference_code }}{% endblock %}{% block body %}
+<p><a href="{{ url_for('community.staff_list') }}">&larr; Back to the review queue</a></p>
+<div class="d-flex justify-content-between flex-wrap gap-2 align-items-start mb-3"><div><p class="cn-kicker mb-1">{{ n.reference_code }}</p><h1 class="h3 mb-0">{{ n.need_category|need_category }} needed in {{ n.area.area_name if n.area else 'unknown district' }}</h1></div><span class="cn-badge cn-{{ n.review_status|lower }}">{{ n.review_status|need_label }}</span></div>
+<section class="panel mb-3"><dl class="cn-dl"><dt>Location or landmark</dt><dd>{{ n.location_text }}</dd><dt>Description</dt><dd class="cn-desc">{{ n.need_description }}</dd><dt>Submitted</dt><dd>{{ n.submitted_at|need_dt }}</dd><dt>Publicly visible</dt><dd>{{ 'Yes, on the help board' if n.publicly_visible else 'No' }}</dd>{% if n.verified_at %}<dt>Verified</dt><dd>{{ n.verified_at|need_dt }}</dd>{% endif %}{% if n.verification_notes %}<dt>Latest staff note</dt><dd class="cn-desc">{{ n.verification_notes }}</dd>{% endif %}</dl></section>
+
+<section class="panel mb-3"><h2 class="h6">Possible duplicates</h2>
+{% if duplicates %}<p class="small text-muted">Same type of need and district in the last 72 hours. Compare before verifying so the board does not show the same need twice.</p><ul class="list-unstyled mb-0">{% for d in duplicates %}<li class="cn-dup"><a href="{{ url_for('community.review', need_id=d.need.id) }}"><code>{{ d.need.reference_code }}</code></a> <span class="cn-badge cn-{{ d.need.review_status|lower }}">{{ d.need.review_status|need_label }}</span>{% if d.same_location %} <span class="cn-badge cn-flag">Same location</span>{% endif %}<div class="small text-muted">{{ d.need.location_text|truncate(90) }} &middot; {{ d.need.submitted_at|need_dt }}</div></li>{% endfor %}</ul>
+{% else %}<p class="small text-muted mb-0">No similar recent requests found.</p>{% endif %}</section>
+
+<section class="panel mb-3"><h2 class="h6">Update review</h2>
+<form method="post" class="row g-3"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<label class="col-md-5">Status<select class="form-select" name="status" required>{% for s in statuses %}<option value="{{ s }}" {{ 'selected' if s == n.review_status }}>{{ s|need_label }}</option>{% endfor %}</select></label>
+<label class="col-12">Staff note <span class="text-muted">(required when marking not verified or duplicate)</span><textarea class="form-control" name="note" rows="3" maxlength="2000" placeholder="What you checked, who you contacted, or why the request was not verified"></textarea></label>
+<div class="col-12"><p class="small text-muted mb-2">Only requests marked <strong>Verified by staff</strong> appear on the public help board. Notes are internal and are never shown publicly. A request must be verified before it can be marked resolved.</p><button class="btn btn-primary">Save review</button></div></form></section>
+
+<section class="panel"><h2 class="h6">History</h2>
+<ol class="cn-history">{% for h in history %}<li><strong>{% if h.old_status %}{{ h.old_status|need_label }} &rarr; {% endif %}{{ h.new_status|need_label }}</strong> <span class="small text-muted">{{ h.changed_at|need_dt }}</span>{% if h.note %}<div class="small cn-desc">{{ h.note }}</div>{% endif %}</li>{% else %}<li class="text-muted small">No history yet.</li>{% endfor %}</ol></section>
+{% endblock %}

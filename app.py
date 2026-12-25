@@ -18,6 +18,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from google import genai
 
 from damage import Area, bp as damage_bp, staff_only
+from community import bp as community_bp
 from disaster_weather import forecast_for_area
 from missing_found import bp as person_reports_bp
 from volunteer import Application as VolunteerApplication, bp as volunteer_bp
