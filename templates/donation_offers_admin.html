@@ -1,0 +1,24 @@
+{% extends "damage/base.html" %}
+{% block title %}Citizen donation offers{% endblock %}
+{% block body %}
+<h1>Citizen donation offers</h1>
+<p>Accepted offers still need to be received and recorded through Donation Records before they count as inventory.</p>
+{% for offer in offers %}
+<section class="panel mb-3">
+  <h2 class="h5">{{ offer.item_type }} — {{ offer.quantity }} {{ offer.unit_name }}</h2>
+  <p>Donor: {{ offer.donor_name }} · Contact: {{ offer.donor_contact }}</p>
+  <p>Available: {{ offer.available_date }} · Status: {{ offer.status|title }}</p>
+  {% if offer.notes %}<p>Donor notes: {{ offer.notes }}</p>{% endif %}
+  {% if offer.status == 'PENDING' %}
+  <form method="post" action="{{ url_for('citizen_donations.review', offer_id=offer.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label>Staff note
+      <textarea class="form-control" name="staff_notes" maxlength="2000"></textarea>
+    </label>
+    <button class="btn btn-primary mt-2" name="status" value="ACCEPTED" type="submit">Accept offer</button>
+    <button class="btn btn-outline-danger mt-2" name="status" value="DECLINED" type="submit">Decline offer</button>
+  </form>
+  {% elif offer.staff_notes %}<p>Staff note: {{ offer.staff_notes }}</p>{% endif %}
+</section>
+{% else %}<p>No citizen donation offers have been submitted yet.</p>{% endfor %}
+{% endblock %}

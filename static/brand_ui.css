@@ -74,6 +74,8 @@
 .severity-critical .response-severity-chip{background:#fde4e4;color:#9c1f28}.severity-high .response-severity-chip{background:#fff0db;color:#884409}.severity-moderate .response-severity-chip{background:#fff5cf;color:#725600}
 .response-alert-meta time{color:#718096;font-size:10px;white-space:nowrap}
 .response-alert-card>strong{font-size:13px;line-height:1.35}
+.response-status-chip{padding:2px 7px;border-radius:999px;background:#e6edf3;color:#43566a;font-size:10px;font-weight:800}
+.response-status-chip.status-published{background:#e4f8ed;color:#17663c}.response-status-chip.status-expired{background:#fff0dc;color:#84520d}.response-status-chip.status-cancelled{background:#fce7e7;color:#913e3e}
 .response-alert-card>span{color:#127263;font-size:11px;font-weight:700}
 .response-alert-card p{margin:0;color:#586578;font-size:11px;line-height:1.45}
 .response-card-link{display:flex;justify-content:space-between;gap:8px;margin-top:12px;color:#08795f;font-size:12px;font-weight:800;text-decoration:none}
