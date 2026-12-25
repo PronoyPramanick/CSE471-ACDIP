@@ -27,7 +27,7 @@
     <label class="person-field">{{ 'Last-seen location' if report_type == 'MISSING' else 'Found / observed location' }} <em>Required</em><input name="last_seen_or_found_location" maxlength="500" required value="{{ form.get('last_seen_or_found_location', '') }}" placeholder="District, upazila, landmark"></label>
     <label class="person-field">{{ 'Last seen' if report_type == 'MISSING' else 'When observed' }} <em>Required</em><input type="datetime-local" name="incident_at" max="{{ max_time }}" required value="{{ form.get('incident_at', '') }}"></label>
     <label class="person-field">Photo <small>Optional · JPG, PNG or WEBP · up to 5 MB</small><input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label>
-    <label class="person-consent"><input type="checkbox" name="public_photo_consent" value="yes" {{ 'checked' if form.get('public_photo_consent') == 'yes' }}><span>I consent to this photo appearing publicly with the report.</span></label>
+    <label class="person-consent"><input type="checkbox" name="public_photo_consent" value="yes" {{ 'checked' if form.get('public_photo_consent') == 'yes' }}><span>Show this photo on the public report.</span></label>
     <fieldset class="case-status-options"><legend>Current case status <em>Required</em></legend>
       {% set default_case_status = 'SEARCHING' if report_type == 'MISSING' else 'IN_CARE' %}
       <label><input type="radio" name="public_case_status" value="SEARCHING" {{ 'checked' if form.get('public_case_status', default_case_status) == 'SEARCHING' }} required><span>Searching</span></label>
@@ -39,8 +39,8 @@
     <div class="form-section-heading contact-heading"><span>02</span><div><h2>Safe contact for staff</h2><p>This information is private and never shown on the public page.</p></div></div>
     <label class="person-field">Your name <small>Optional</small><input name="reporter_name" maxlength="150" value="{{ form.get('reporter_name', '') }}" autocomplete="name"></label>
     <label class="person-field">Safe contact method <em>Required</em><small>For example, a phone number or email where staff can safely reach you.</small><textarea name="safe_contact_method" rows="2" maxlength="500" required>{{ form.get('safe_contact_method', '') }}</textarea></label>
-    <label class="person-consent"><input type="checkbox" name="public_contact_consent" value="yes" {{ 'checked' if form.get('public_contact_consent') == 'yes' }}><span>I consent to showing this contact method publicly if the case is marked Found &amp; Safe, so people who find the person can contact me.</span></label>
-    <label class="person-consent"><input type="checkbox" name="good_faith" value="yes" required><span>I am sharing this information in good faith and understand staff will review the report.</span></label>
+    <label class="person-consent"><input type="checkbox" name="public_contact_consent" value="yes" {{ 'checked' if form.get('public_contact_consent') == 'yes' }}><span>Share this contact method publicly if the case is marked Found &amp; Safe.</span></label>
+    <label class="person-consent"><input type="checkbox" name="good_faith" value="yes" required><span>I confirm this report is submitted in good faith and may be reviewed by staff.</span></label>
     <button class="person-button missing-button submit-person" type="submit">Submit private report</button>
     <p class="person-form-foot">For immediate danger, call <a href="tel:999">999</a>. For a child needing help, call <a href="tel:1098">1098</a>.</p>
   </form>

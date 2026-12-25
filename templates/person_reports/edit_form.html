@@ -28,7 +28,7 @@
         <label>Physical description<textarea name="physical_description" minlength="10" maxlength="3000" required>{{ form.get('physical_description', report.physical_description or '') }}</textarea></label>
         <label>Date and time<input type="datetime-local" name="incident_at" value="{{ incident_value }}" required></label>
         <label>Replace or add photo <small>Optional · JPG, PNG or WEBP · up to 5 MB{% if report.photos %} · a new photo replaces the current one{% endif %}</small><input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label>
-        <label class="person-consent"><input type="checkbox" name="public_photo_consent" value="yes" {{ 'checked' if form.get('public_photo_consent') == 'yes' or (not form and report.public_photo_consent) }}><span>I consent to this report photo appearing publicly.</span></label>
+        <label class="person-consent"><input type="checkbox" name="public_photo_consent" value="yes" {{ 'checked' if form.get('public_photo_consent') == 'yes' or (not form and report.public_photo_consent) }}><span>Show this photo on the public report.</span></label>
         <label>Safe contact method (private unless reporter consented)<textarea name="safe_contact_method" minlength="5" maxlength="500" required>{{ form.get('safe_contact_method', report.safe_contact_method) }}</textarea></label>
         <div class="edit-report-actions"><button type="submit">Save report</button><a href="{{ url_for('person_reports.public_report_detail', report_id=report.id) }}">Cancel</a></div>
       </form>

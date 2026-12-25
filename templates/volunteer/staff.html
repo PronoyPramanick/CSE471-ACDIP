@@ -19,6 +19,8 @@
   <p>{{ a.email }}, {{ a.phone }}<br>{{ a.address_text }}, {{ areas.get(a.area_id, '') }}<br>Skills: {{ a.relevant_skills }}<br>Interests: {{ a.areas_of_interest }}</p>
   {% if a.application_status == 'APPROVED' %}<p><strong>Volunteer ID:</strong> {{ a.volunteer_id or 'Not assigned' }}</p>{% endif %}
   <p>Identification: {{ (a.identification_type or 'Not provided')|replace('_', ' ')|title }}{% if a.identification_pdf %} · <a href="{{ url_for('volunteer.private_file', app_id=a.id, kind='identification') }}">View private PDF</a>{% endif %}{% if a.profile_photo %} · <a href="{{ url_for('volunteer.private_file', app_id=a.id, kind='photo') }}">View photo</a>{% endif %}</p>
+  {% if a.previous_experience %}<p><strong>Previous work or volunteer experience:</strong><br>{{ a.previous_experience }}</p>{% endif %}
+  {% if a.experience_proof_pdf %}<p><strong>Experience proof:</strong> <a href="{{ url_for('volunteer.private_file', app_id=a.id, kind='experience') }}">View private PDF</a></p>{% endif %}
   {% set mail = latest_emails.get(a.id) %}
   {% if mail %}<p><strong>Approval email:</strong> {{ mail.delivery_status|title }}{% if mail.delivery_error %}<br><small>{{ mail.delivery_error }}</small>{% endif %}</p>{% elif a.application_status == 'APPROVED' %}<p><strong>Approval email:</strong> No email attempt recorded</p>{% endif %}
   {% if a.application_status == 'PENDING' or a.application_status == 'APPROVED' %}
@@ -33,6 +35,10 @@
     {% endif %}
   </form>
   {% endif %}
+  <form class="mt-2" method="post" action="{{ url_for('volunteer.delete_application', app_id=a.id) }}" onsubmit="return confirm('Permanently delete this volunteer application and its uploaded files? Any assigned rescue missions will become unassigned.');">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <button class="btn btn-sm btn-outline-danger" type="submit">Delete volunteer</button>
+  </form>
 </div>
 {% else %}
 <p>No applications found for this filter.</p>

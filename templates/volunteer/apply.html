@@ -28,6 +28,11 @@
   </label>
   <label class="col-md-6">Relevant skills<textarea class="form-control" name="relevant_skills" maxlength="1000" required>{{ f.get('relevant_skills', '') }}</textarea></label>
   <label class="col-12">Areas of interest<textarea class="form-control" name="areas_of_interest" maxlength="1000" required>{{ f.get('areas_of_interest', '') }}</textarea></label>
+  <label class="col-12">Previous work or volunteer experience (optional)<textarea class="form-control" name="previous_experience" maxlength="2000" rows="4" placeholder="Describe any relevant work, volunteer experience, or training">{{ f.get('previous_experience', '') }}</textarea></label>
+  <label class="col-md-6">Proof of previous work or experience (PDF, optional, max 5 MB)
+    <input class="form-control" type="file" name="experience_proof_pdf" accept="application/pdf,.pdf">
+    <span class="form-text">Only authorized staff and you can access this document.</span>
+  </label>
   <div class="col-12"><button class="btn btn-primary">Send application</button></div>
 </form>
 {% endblock %}

@@ -1,0 +1,25 @@
+{% extends "damage/base.html" %}
+{% block title %}Assigned rescue missions{% endblock %}
+{% block body %}
+<h1 class="h3">Assigned rescue missions</h1>
+<p>These missions have been assigned to you by SURAKSHA staff. Contact the person listed below and follow your organization's rescue procedures.</p>
+<p><a class="btn btn-outline-secondary" href="{{ url_for('volunteer.home') }}">Back to volunteer home</a></p>
+
+{% for rescue in assigned_requests %}
+{% set priority = rescue.staff_priority_level or rescue.priority_level or 'MEDIUM' %}
+<article class="panel mb-3">
+  <div class="d-flex justify-content-between flex-wrap gap-2 align-items-start">
+    <div><p class="text-muted mb-1">{{ rescue.reference_code }}</p><h2 class="h5">{{ rescue.emergency_description }}</h2></div>
+    <span class="badge text-bg-danger">{{ priority|title }} priority</span>
+  </div>
+  <p><strong>Status:</strong> {{ rescue.request_status.replace('_', ' ')|title }}</p>
+  <p><strong>Location:</strong> {{ rescue.location_text }}</p>
+  <p><strong>People affected:</strong> {{ rescue.people_affected or 'Not provided' }}</p>
+  <p><strong>Contact:</strong> {{ rescue.contact_name or 'Not provided' }}{% if rescue.contact_phone %} · <a href="tel:{{ rescue.contact_phone }}">{{ rescue.contact_phone }}</a>{% endif %}{% if rescue.contact_email %} · <a href="mailto:{{ rescue.contact_email }}">{{ rescue.contact_email }}</a>{% endif %}</p>
+  {% if rescue.danger_details %}<p><strong>Safety details:</strong> {{ rescue.danger_details }}</p>{% endif %}
+  <p class="mb-0"><strong>Assessment score:</strong> {{ rescue.assessment_score if rescue.assessment_score is not none else 'Not available' }}{% if rescue.assessment_score is not none %}/100{% endif %}</p>
+</article>
+{% else %}
+<section class="panel"><h2 class="h5">No rescue missions assigned</h2><p class="mb-0">When staff assign a rescue mission to you, it will appear here.</p></section>
+{% endfor %}
+{% endblock %}

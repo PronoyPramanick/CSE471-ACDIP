@@ -1,5 +1,5 @@
 """Module 2: Volunteer application, approval, notification and volunteer access."""
-import base64, json, os, secrets
+import base64, json, os, secrets, uuid
 from datetime import datetime
 from html import escape
 
@@ -9,7 +9,7 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy import select, update
+from sqlalchemy import inspect, select, update
 
 from flask import Blueprint, current_app, flash, redirect, render_template, request, session, send_from_directory, url_for
 from werkzeug.utils import secure_filename
@@ -30,6 +30,8 @@ class Application(db.Model):
     address_text, area_id = Col(db.Text), fk("administrative_areas.id")
     area = db.relationship(Area, foreign_keys=[area_id])
     relevant_skills, areas_of_interest = Col(db.Text), Col(db.Text)
+    previous_experience = Col(db.Text)
+    experience_proof_pdf = Col(Str(255))
     identification_type = Col(Str(30))
     identification_pdf = Col(Str(255))
     profile_photo = Col(Str(255))
@@ -127,13 +129,17 @@ def apply():
     if request.method == "POST":
         f = {k: v.strip() for k, v in request.form.items()}
         limits = dict(full_name=150, email=255, phone=30, address_text=500,
-                      relevant_skills=1000, areas_of_interest=1000)
+                      relevant_skills=1000, areas_of_interest=1000,
+                      previous_experience=2000)
         area = next((a for a in areas if str(a.id) == f.get("area_id")), None)
         email = f.get("email", "").lower()
         id_type = f.get("identification_type", "")
         id_pdf = request.files.get("identification_pdf")
         photo = request.files.get("profile_photo")
-        if (any(not f.get(k) or len(f[k]) > n for k, n in limits.items()) or not area
+        experience_pdf = request.files.get("experience_proof_pdf")
+        if (any(not f.get(k) or len(f[k]) > n for k, n in limits.items()
+                if k != "previous_experience")
+                or len(f.get("previous_experience", "")) > limits["previous_experience"] or not area
                 or "@" not in email or id_type not in {"passport", "nid", "birth_certificate"}
                 or not id_pdf or not id_pdf.filename or not photo or not photo.filename):
             error = "Fill in every field with a valid value."
@@ -141,17 +147,23 @@ def apply():
             error = "Identification document must be a PDF file (maximum 5 MB)."
         elif not _valid_image(photo):
             error = "Upload a JPG, PNG, or WebP volunteer photo (maximum 5 MB)."
+        elif experience_pdf and experience_pdf.filename and not _valid_upload(experience_pdf, {"pdf"}, b"%PDF-"):
+            error = "Previous experience proof must be a PDF file (maximum 5 MB)."
         elif Application.query.filter(Application.email == email,
                                       Application.application_status != "REJECTED").first():
             error = "An application with this email is already pending or approved."
         else:
             id_name = _save_private_upload(id_pdf, "identification")
             photo_name = _save_private_upload(photo, "photo")
+            experience_name = (
+                _save_private_upload(experience_pdf, "experience")
+                if experience_pdf and experience_pdf.filename else None
+            )
             item = Application(reference_code=f"VOL-{secrets.token_hex(5).upper()}", area_id=area.id,
                                applicant_user_id=session.get("user_id"),
                                **{k: f[k] for k in limits if k != "email"}, email=email,
                                identification_type=id_type, identification_pdf=id_name,
-                               profile_photo=photo_name)
+                               profile_photo=photo_name, experience_proof_pdf=experience_name)
             db.session.add(item)
             db.session.commit()
             subject = "SURAKSHA volunteer application received"
@@ -185,15 +197,40 @@ def apply():
                            can_view_application=bool(session.get("user_id")))
 
 
+def _application_for_user(user_id):
+    users = db.metadata.tables.get("users")
+    user = (
+        db.session.execute(select(users).where(users.c.id == user_id)).mappings().first()
+        if users is not None else None
+    )
+    if not user:
+        return None
+
+    item = Application.query.filter_by(applicant_user_id=user_id).order_by(
+        Application.submitted_at.desc()
+    ).first()
+    if item or user["role"] != "volunteer" or not user["volunteer_id"]:
+        return item
+
+    # Approved applications submitted before volunteer registration may not
+    # have had an account ID. Link the exact approved email and Volunteer ID.
+    item = Application.query.filter_by(
+        email=user["email"], volunteer_id=user["volunteer_id"],
+        application_status="APPROVED",
+    ).first()
+    if item and item.applicant_user_id is None:
+        item.applicant_user_id = user_id
+        db.session.commit()
+    return item if item and item.applicant_user_id == user_id else None
+
+
 @bp.route("/volunteer/my-application")
 def my_application():
     user_id = session.get("user_id")
     if not user_id:
         flash("Sign in to view your volunteer application.")
         return redirect(url_for("login"))
-    item = Application.query.filter_by(applicant_user_id=user_id).order_by(
-        Application.submitted_at.desc()
-    ).first()
+    item = _application_for_user(user_id)
     return render_template("volunteer/my_application.html", application=item)
 
 
@@ -203,9 +240,7 @@ def edit_my_application():
     if not user_id:
         flash("Sign in to edit your volunteer application.")
         return redirect(url_for("login"))
-    item = Application.query.filter_by(applicant_user_id=user_id).order_by(
-        Application.submitted_at.desc()
-    ).first()
+    item = _application_for_user(user_id)
     if not item:
         flash("No volunteer application is linked to this account.")
         return redirect(url_for("volunteer.apply"))
@@ -218,23 +253,27 @@ def edit_my_application():
     if request.method == "POST":
         values = {key: request.form.get(key, "").strip() for key in (
             "full_name", "email", "phone", "address_text", "area_id",
-            "relevant_skills", "areas_of_interest", "identification_type",
+            "relevant_skills", "areas_of_interest", "previous_experience",
+            "identification_type",
         )}
         values["email"] = values["email"].lower()
         limits = {
             "full_name": 150, "email": 255, "phone": 30,
             "address_text": 500, "relevant_skills": 1000,
-            "areas_of_interest": 1000,
+            "areas_of_interest": 1000, "previous_experience": 2000,
         }
         area = next((a for a in areas if str(a.id) == values["area_id"]), None)
         new_pdf = request.files.get("identification_pdf")
         new_photo = request.files.get("profile_photo")
+        new_experience_pdf = request.files.get("experience_proof_pdf")
         has_pdf = bool(new_pdf and new_pdf.filename)
         has_photo = bool(new_photo and new_photo.filename)
+        has_experience_pdf = bool(new_experience_pdf and new_experience_pdf.filename)
         users = db.metadata.tables.get("users")
 
         if (any(not values.get(key) or len(values[key]) > limit
-                for key, limit in limits.items()) or not area
+                for key, limit in limits.items() if key != "previous_experience")
+                or len(values["previous_experience"]) > limits["previous_experience"] or not area
                 or "@" not in values["email"]
                 or values["identification_type"] not in {"passport", "nid", "birth_certificate"}):
             error = "Check the required fields and enter valid information."
@@ -252,6 +291,8 @@ def edit_my_application():
             error = "Identification document must be a PDF file (maximum 5 MB)."
         elif has_photo and not _valid_image(new_photo):
             error = "Photo must be JPG, PNG, or WebP (maximum 5 MB)."
+        elif has_experience_pdf and not _valid_upload(new_experience_pdf, {"pdf"}, b"%PDF-"):
+            error = "Previous experience proof must be a PDF file (maximum 5 MB)."
         else:
             item.full_name = values["full_name"]
             item.email = values["email"]
@@ -260,11 +301,14 @@ def edit_my_application():
             item.area_id = area.id
             item.relevant_skills = values["relevant_skills"]
             item.areas_of_interest = values["areas_of_interest"]
+            item.previous_experience = values["previous_experience"]
             item.identification_type = values["identification_type"]
             if has_pdf:
                 item.identification_pdf = _save_private_upload(new_pdf, "identification")
             if has_photo:
                 item.profile_photo = _save_private_upload(new_photo, "photo")
+            if has_experience_pdf:
+                item.experience_proof_pdf = _save_private_upload(new_experience_pdf, "experience")
             db.session.execute(update(users).where(users.c.id == user_id).values(
                 name=values["full_name"], email=values["email"], phone=values["phone"],
             ))
@@ -273,8 +317,28 @@ def edit_my_application():
             flash("Your volunteer application information has been updated.")
             return redirect(url_for("volunteer.my_application"))
 
-    return render_template("volunteer/edit_application.html", application=item,
-                           areas=areas, error=error)
+    private_folder = os.path.join(current_app.instance_path, "private_volunteer_uploads")
+    stored_pdf_available = bool(
+        item.identification_pdf
+        and os.path.isfile(os.path.join(private_folder, item.identification_pdf))
+    )
+    stored_photo_available = bool(
+        item.profile_photo
+        and os.path.isfile(os.path.join(private_folder, item.profile_photo))
+    )
+    stored_experience_pdf_available = bool(
+        item.experience_proof_pdf
+        and os.path.isfile(os.path.join(private_folder, item.experience_proof_pdf))
+    )
+    return render_template(
+        "volunteer/edit_application.html",
+        application=item,
+        areas=areas,
+        error=error,
+        stored_pdf_available=stored_pdf_available,
+        stored_photo_available=stored_photo_available,
+        stored_experience_pdf_available=stored_experience_pdf_available,
+    )
 
 
 def _upload_bytes(upload):
@@ -318,11 +382,52 @@ def _save_private_upload(upload, prefix):
 @staff_only
 def private_file(app_id, kind):
     item = db.get_or_404(Application, app_id)
-    filename = {"identification": item.identification_pdf, "photo": item.profile_photo}.get(kind)
+    filename = {
+        "identification": item.identification_pdf,
+        "photo": item.profile_photo,
+        "experience": item.experience_proof_pdf,
+    }.get(kind)
     if not filename:
         return "File not found", 404
-    return send_from_directory(os.path.join(current_app.instance_path, "private_volunteer_uploads"),
-                               filename, as_attachment=(kind == "identification"))
+    folder = os.path.join(current_app.instance_path, "private_volunteer_uploads")
+    if not os.path.isfile(os.path.join(folder, filename)):
+        return (
+            "The file is recorded in the application, but it is not available on this server. "
+            "Ask the volunteer to sign in and upload it again from My Application > Edit Application.",
+            404,
+        )
+    return send_from_directory(
+        folder,
+        filename,
+        mimetype="application/pdf" if kind in {"identification", "experience"} else None,
+        as_attachment=False,
+    )
+
+
+@bp.route("/volunteer/my-application/files/<kind>")
+def my_private_file(kind):
+    user_id = session.get("user_id")
+    if not user_id:
+        return redirect(url_for("login"))
+    item = _application_for_user(user_id)
+    if not item:
+        return "Volunteer application not found", 404
+    filename = {
+        "identification": item.identification_pdf,
+        "photo": item.profile_photo,
+        "experience": item.experience_proof_pdf,
+    }.get(kind)
+    if not filename:
+        return "File not found", 404
+    folder = os.path.join(current_app.instance_path, "private_volunteer_uploads")
+    if not os.path.isfile(os.path.join(folder, filename)):
+        return "This file is not available on this server", 404
+    return send_from_directory(
+        folder,
+        filename,
+        mimetype="application/pdf" if kind in {"identification", "experience"} else None,
+        as_attachment=False,
+    )
 
 
 @bp.route("/staff/volunteers")
@@ -352,6 +457,69 @@ def staff_list():
     return render_template("volunteer/staff.html", items=items, status=status,
                            counts=counts, areas={a.id: a.area_name for a in Area.query},
                            latest_emails=latest_emails)
+
+
+@bp.route("/staff/volunteers/<uuid:app_id>/delete", methods=["POST"])
+@staff_only
+def delete_application(app_id):
+    item = db.get_or_404(Application, app_id, with_for_update=True)
+    reference_code = item.reference_code
+    volunteer_id = item.volunteer_id
+    email = item.email
+    stored_files = [item.identification_pdf, item.profile_photo, item.experience_proof_pdf]
+    private_folder = os.path.join(current_app.instance_path, "private_volunteer_uploads")
+
+    try:
+        users = db.metadata.tables.get("users")
+        linked_user_id = item.applicant_user_id
+        if users is not None and not linked_user_id and volunteer_id and email:
+            linked_user_id = db.session.execute(select(users.c.id).where(
+                users.c.email == email,
+                users.c.volunteer_id == volunteer_id,
+                users.c.role == "volunteer",
+            )).scalar_one_or_none()
+        if users is not None and linked_user_id:
+            db.session.execute(update(users).where(
+                users.c.id == linked_user_id,
+                users.c.role == "volunteer",
+            ).values(role="citizen", volunteer_id=None))
+
+        Account.query.filter_by(application_id=item.id).delete(synchronize_session=False)
+        Notification.query.filter_by(
+            volunteer_application_id=item.id
+        ).delete(synchronize_session=False)
+
+        rescue_table = db.metadata.tables.get("rescue_requests")
+        if rescue_table is not None:
+            db_columns = {
+                column["name"]
+                for column in inspect(db.session.connection()).get_columns("rescue_requests")
+            }
+            if "assigned_volunteer_id" in db_columns:
+                db.session.execute(update(rescue_table).where(
+                    rescue_table.c.assigned_volunteer_id == item.id
+                ).values(assigned_volunteer_id=None))
+
+        db.session.delete(item)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception("Volunteer application deletion failed")
+        flash("Could not delete this volunteer application. Please try again.", "error")
+        return redirect(url_for("volunteer.staff_list"))
+
+    for filename in stored_files:
+        if filename:
+            path = os.path.join(private_folder, os.path.basename(filename))
+            try:
+                os.remove(path)
+            except FileNotFoundError:
+                pass
+            except OSError:
+                current_app.logger.exception("Could not remove a private volunteer upload")
+
+    flash(f"Volunteer application {reference_code} deleted.", "success")
+    return redirect(url_for("volunteer.staff_list"))
 
 
 @bp.route("/staff/volunteers/<uuid:app_id>", methods=["POST"])

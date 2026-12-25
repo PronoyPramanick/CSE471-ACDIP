@@ -22,10 +22,15 @@
       {% endfor %}
     </select>
   </label>
-  <label class="col-md-6">Replace identification PDF (optional, max 5 MB)<input class="form-control" type="file" name="identification_pdf" accept="application/pdf,.pdf"></label>
-  <label class="col-md-6">Replace photo (optional, JPG/PNG/WebP, max 5 MB)<input class="form-control" type="file" name="profile_photo" accept="image/jpeg,image/png,image/webp"></label>
+  <label class="col-md-6">Identification PDF (PDF, max 5 MB)<input class="form-control" type="file" name="identification_pdf" accept="application/pdf,.pdf"><span class="form-text">{{ 'Current PDF:' if stored_pdf_available else 'No PDF is available on this server. Choose a PDF to upload it.' }}{% if stored_pdf_available %} <a href="{{ url_for('volunteer.my_private_file', kind='identification') }}" target="_blank" rel="noopener">Open current PDF</a>. Choose another file only to replace it.{% endif %}</span></label>
+  <label class="col-md-6">Volunteer photo (JPG/PNG/WebP, max 5 MB)<input class="form-control" type="file" name="profile_photo" accept="image/jpeg,image/png,image/webp"><span class="form-text">{{ 'Current photo:' if stored_photo_available else 'No photo is available on this server. Choose a photo to upload it.' }}{% if stored_photo_available %} Choose another file only to replace it.{% endif %}</span>{% if stored_photo_available %}<a href="{{ url_for('volunteer.my_private_file', kind='photo') }}" target="_blank" rel="noopener"><img class="img-thumbnail mt-2" src="{{ url_for('volunteer.my_private_file', kind='photo') }}" alt="Current volunteer photo" style="max-width:180px;max-height:180px;object-fit:cover"></a>{% endif %}</label>
   <label class="col-md-6">Relevant skills<textarea class="form-control" name="relevant_skills" maxlength="1000" required>{{ f.get('relevant_skills', application.relevant_skills) }}</textarea></label>
   <label class="col-12">Areas of interest<textarea class="form-control" name="areas_of_interest" maxlength="1000" required>{{ f.get('areas_of_interest', application.areas_of_interest) }}</textarea></label>
+  <label class="col-12">Previous work or volunteer experience (optional)<textarea class="form-control" name="previous_experience" maxlength="2000" rows="4" placeholder="Describe any relevant work, volunteer experience, or training">{{ f.get('previous_experience', application.previous_experience or '') }}</textarea></label>
+  <label class="col-md-6">Proof of previous work or experience (PDF, optional, max 5 MB)
+    <input class="form-control" type="file" name="experience_proof_pdf" accept="application/pdf,.pdf">
+    <span class="form-text">{% if stored_experience_pdf_available %}<a href="{{ url_for('volunteer.my_private_file', kind='experience') }}" target="_blank" rel="noopener">Open current experience proof</a>. Choose another PDF only to replace it.{% elif application.experience_proof_pdf %}The saved PDF is not available on this server. Upload it again here.{% else %}Upload a supporting PDF if you have one.{% endif %}</span>
+  </label>
   <div class="col-12 d-flex gap-2"><button class="btn btn-primary" type="submit">Save updates</button><a class="btn btn-outline-secondary" href="{{ url_for('volunteer.my_application') }}">Cancel</a></div>
 </form>
 {% endblock %}

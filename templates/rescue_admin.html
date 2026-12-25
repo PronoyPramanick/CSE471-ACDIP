@@ -59,7 +59,7 @@
     .review-box span { color:#577368; font-size:11px; font-weight:700; }
     .review-box strong { color:#16734e; font-size:12px; }
     .review-box .unreviewed { color:#7c8790; }
-    .request-actions { display:grid; grid-template-columns:1fr 1fr auto; align-items:end; gap:10px; grid-column:1/-1; padding-top:14px; border-top:1px solid #edf1f4; }
+    .request-actions { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)) auto; align-items:end; gap:10px; grid-column:1/-1; padding-top:14px; border-top:1px solid #edf1f4; }
     .field label { display:block; margin-bottom:6px; color:#637689; font-size:10px; font-weight:850; letter-spacing:.06em; text-transform:uppercase; }
     .field select { width:100%; min-height:40px; padding:8px 10px; border:1px solid #d5e0e8; border-radius:8px; background:#fff; color:#263f55; font:inherit; font-size:12px; }
     .save-button { min-height:40px; padding:0 15px; border:0; border-radius:8px; background:var(--navy); color:#fff; font-size:12px; font-weight:800; cursor:pointer; }
@@ -99,6 +99,7 @@
         <p class="ops-subtitle">Review incoming situations, check suggested priority, and record staff decisions.</p>
       </div>
       <div class="queue-count">{{ requests_list|length }} total request{{ '' if requests_list|length == 1 else 's' }}</div>
+      <a class="save-button" href="{{ url_for('dashboard') }}" style="display:inline-flex;align-items:center;text-decoration:none;white-space:nowrap">Back to Dashboard</a>
     </header>
 
     <section class="queue-summary" aria-label="Request status overview">
@@ -160,6 +161,11 @@
               <span>Staff final priority</span>
               <strong class="{{ 'unreviewed' if not rescue.staff_priority_level else '' }}">{{ rescue.staff_priority_level|title if rescue.staff_priority_level else 'Not reviewed' }}</strong>
             </div>
+            <div class="review-box">
+              <span>Assigned volunteer</span>
+              {% set assigned = approved_volunteers_by_id.get(rescue.assigned_volunteer_id) if rescue.assigned_volunteer_id else none %}
+              <strong>{{ assigned.full_name if assigned else 'Not assigned' }}</strong>
+            </div>
           </section>
 
           <form class="request-actions" method="POST" action="{{ url_for('admin_rescue_requests') }}">
@@ -178,6 +184,17 @@
                 <option value="" {% if not rescue.staff_priority_level %}selected{% endif %}>Keep current decision</option>
                 {% for level in ['CRITICAL','HIGH','MEDIUM','LOW'] %}
                 <option value="{{ level }}" {% if rescue.staff_priority_level == level %}selected{% endif %}>{{ level|title }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="field">
+              <label for="volunteer-{{ loop.index }}">Assign approved volunteer</label>
+              <select id="volunteer-{{ loop.index }}" name="assigned_volunteer_id">
+                <option value="">Not assigned</option>
+                {% for volunteer in approved_volunteers %}
+                <option value="{{ volunteer.id }}" {% if rescue.assigned_volunteer_id == volunteer.id %}selected{% endif %}>
+                  {{ volunteer.full_name }}{% if volunteer.volunteer_id %} · {{ volunteer.volunteer_id }}{% endif %}
+                </option>
                 {% endfor %}
               </select>
             </div>

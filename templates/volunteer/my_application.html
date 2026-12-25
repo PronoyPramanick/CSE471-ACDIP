@@ -12,6 +12,8 @@
     <p><strong>District:</strong> {{ application.area.area_name if application.area else '—' }}</p>
     <p><strong>Skills:</strong> {{ application.relevant_skills }}</p>
     <p><strong>Areas of interest:</strong> {{ application.areas_of_interest }}</p>
+    {% if application.previous_experience %}<p><strong>Previous work or volunteer experience:</strong><br>{{ application.previous_experience }}</p>{% endif %}
+    {% if application.experience_proof_pdf %}<p><strong>Experience proof:</strong> <a href="{{ url_for('volunteer.my_private_file', kind='experience') }}" target="_blank" rel="noopener">View PDF</a></p>{% endif %}
     <p><strong>Status:</strong> {{ application.application_status|title }}</p>
     {% if application.volunteer_id %}<p><strong>Volunteer ID:</strong> {{ application.volunteer_id }}</p>{% endif %}
     {% if application.application_status in ['PENDING', 'APPROVED'] %}<a class="btn btn-primary" href="{{ url_for('volunteer.edit_my_application') }}">Edit application information</a>{% endif %}
