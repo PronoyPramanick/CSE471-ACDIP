@@ -1,4 +1,4 @@
-
+﻿
 import os
 import hashlib
 import math
@@ -25,6 +25,8 @@ from volunteer import Application as VolunteerApplication, bp as volunteer_bp
 from extensions import db
 from disaster_intel import historical_dashboard_data, recent_disaster_news
 from donation_ngo import bp as donation_ngo_bp
+from citizen_donations import bp as citizen_donations_bp
+from recovery import bp as recovery_bp
 load_dotenv()
 
 app = Flask(__name__)
@@ -151,89 +153,20 @@ def get_chatbot_session_id():
     return chatbot_session.id
 
 
-# Disaster alerts model
-class DisasterAlert(db.Model):
-    __tablename__ = "app_disaster_alerts"
-
-    id = db.Column(db.Integer, primary_key=True)
-    title = db.Column(db.String(160), nullable=False)
-    category = db.Column(db.String(40), nullable=False)
-    severity = db.Column(db.String(20), nullable=False)
-    location = db.Column(db.Text, nullable=False)
-    details = db.Column(db.Text, nullable=False)
-    is_active = db.Column(db.Boolean, nullable=False, default=True)
-
-    created_by_id = db.Column(
-        db.Integer,
-        db.ForeignKey("users.id", ondelete="SET NULL"),
-        nullable=True,
-    )
-
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
-    resolved_at = db.Column(db.DateTime, nullable=True)
-    status = db.Column(db.String(20), nullable=False, default="published")
-    published_at = db.Column(db.DateTime, nullable=True, default=datetime.utcnow)
-    source = db.Column(db.String(500), nullable=True)
-    expires_at = db.Column(db.DateTime, nullable=True)
-    verified_at = db.Column(db.DateTime, nullable=True)
-    verified_by_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
-    districts = db.relationship("DisasterAlertArea", cascade="all, delete-orphan", back_populates="alert")
-
-    __table_args__ = (
-        db.Index("ix_app_disaster_alerts_active_created", "is_active", "created_at"),
-        db.Index("ix_app_disaster_alerts_status_published", "status", "published_at"),
-    )
-
-
-class AffectedAreaRecord(db.Model):
-    __tablename__ = "affected_area_records"
-
-    id = db.Column(db.Integer, primary_key=True)
-    area_id = db.Column(Uuid(as_uuid=True), db.ForeignKey("administrative_areas.id", ondelete="RESTRICT"), nullable=True)
-    area_name = db.Column(db.String(160), nullable=True)
-    latitude = db.Column(db.Float, nullable=True)
-    longitude = db.Column(db.Float, nullable=True)
-    disaster_type = db.Column(db.String(40), nullable=False)
-    severity = db.Column(db.String(20), nullable=False)
-    description = db.Column(db.Text, nullable=False)
-    upazilas = db.Column(db.Text, nullable=True)
-    affected_population = db.Column(db.Integer, nullable=True)
-    disruptions = db.Column(db.Text, nullable=True)
-    updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
-    updated_by_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
-    area = db.relationship("Area")
-    history = db.relationship("AffectedAreaHistory", cascade="all, delete-orphan", order_by="AffectedAreaHistory.recorded_at.desc()")
-    __table_args__ = (db.Index("ix_affected_area_records_area_type", "area_id", "disaster_type"),)
-
-
-class DisasterAlertArea(db.Model):
-    __tablename__ = "app_disaster_alert_areas"
-    alert_id = db.Column(db.Integer, db.ForeignKey("app_disaster_alerts.id", ondelete="CASCADE"), primary_key=True)
-    area_id = db.Column(Uuid(as_uuid=True), db.ForeignKey("administrative_areas.id", ondelete="RESTRICT"), primary_key=True)
-    alert = db.relationship("DisasterAlert", back_populates="districts")
-    area = db.relationship("Area")
-
-
-class AffectedAreaHistory(db.Model):
-    __tablename__ = "affected_area_history"
-    id = db.Column(db.Integer, primary_key=True)
-    affected_area_id = db.Column(db.Integer, db.ForeignKey("affected_area_records.id", ondelete="CASCADE"), nullable=False)
-    severity = db.Column(db.String(20), nullable=False)
-    description = db.Column(db.Text, nullable=False)
-    upazilas = db.Column(db.Text, nullable=True)
-    affected_population = db.Column(db.Integer, nullable=True)
-    disruptions = db.Column(db.Text, nullable=True)
-    recorded_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
-    recorded_by_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
-    __table_args__ = (db.Index("ix_affected_area_history_recorded", "affected_area_id", "recorded_at"),)
-
+from disaster_alerts import (bp as disaster_alerts_bp, DisasterAlert, DisasterAlertArea, expire_due_alerts)
+from affected_areas import (bp as affected_area_info_bp, AffectedAreaRecord, AffectedAreaHistory)
+from disaster_news import bp as disaster_news_bp
 
 # Register existing blueprints
 app.register_blueprint(damage_bp)
 app.register_blueprint(volunteer_bp)
 app.register_blueprint(person_reports_bp)
 app.register_blueprint(donation_ngo_bp)
-app.register_blueprint(community_bp)
+app.register_blueprint(citizen_donations_bp)
+app.register_blueprint(recovery_bp)
+app.register_blueprint(disaster_alerts_bp)
+app.register_blueprint(affected_area_info_bp)
+app.register_blueprint(disaster_news_bp)
 
 
 # Rescue Request model
@@ -489,7 +422,7 @@ def admin_rescue_requests():
     return render_template(
         "rescue_admin.html",
         requests_list=requests_list
-    )
+      )
 
 # LOGIN
 @app.route("/", methods=["GET", "POST"])
@@ -633,36 +566,6 @@ def register():
 
 
 # Dashboard
-BD_TIMEZONE = timezone(timedelta(hours=6))
-
-
-def parse_bd_datetime(value):
-    parsed = datetime.fromisoformat(value)
-    if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=BD_TIMEZONE)
-    return parsed.astimezone(timezone.utc).replace(tzinfo=None)
-
-
-@app.template_filter("bd_datetime_input")
-def bd_datetime_input(value):
-    if value is None:
-        return ""
-    return value.replace(tzinfo=timezone.utc).astimezone(BD_TIMEZONE).strftime("%Y-%m-%dT%H:%M")
-
-
-def expire_due_alerts():
-    due_alerts = DisasterAlert.query.filter(
-        DisasterAlert.status == "published",
-        DisasterAlert.expires_at.is_not(None),
-        DisasterAlert.expires_at <= datetime.utcnow(),
-    ).all()
-    for alert in due_alerts:
-        alert.status = "expired"
-        alert.is_active = False
-    if due_alerts:
-        db.session.commit()
-
-
 @app.route("/dashboard")
 def dashboard():
     if "user_id" not in session:
@@ -670,14 +573,25 @@ def dashboard():
 
     expire_due_alerts()
     active_alerts = DisasterAlert.query.filter_by(status="published", is_active=True)
+    dashboard_alerts = DisasterAlert.query.filter(
+        DisasterAlert.status.in_(["published", "expired", "cancelled"])
+    )
     alert_category_filter = request.args.get("category", "").strip().lower()
     if alert_category_filter not in {"flood", "cyclone"}:
         alert_category_filter = ""
     if alert_category_filter:
         active_alerts = active_alerts.filter(DisasterAlert.category == alert_category_filter)
+        dashboard_alerts = dashboard_alerts.filter(
+            DisasterAlert.category == alert_category_filter
+        )
 
     recent_alerts = (
-        active_alerts.order_by(
+        dashboard_alerts.order_by(
+            case(
+                (DisasterAlert.status == "published", 0),
+                (DisasterAlert.status == "expired", 1),
+                else_=2,
+            ),
             case(
                 (DisasterAlert.severity == "critical", 0),
                 (DisasterAlert.severity == "high", 1),
@@ -726,139 +640,6 @@ def dashboard():
     )
 
 
-@app.route("/alerts-dashboard")
-def alerts_dashboard():
-    expire_due_alerts()
-    active_alert_count = DisasterAlert.query.filter_by(status="published", is_active=True).count()
-    show_history = request.args.get("history") == "1"
-
-    search = request.args.get("q", "").strip()[:120]
-    severity = request.args.get("severity", "").lower()
-    category = request.args.get("category", "").lower()
-    district_raw = request.args.get("district", "").strip()
-
-    districts = Area.query.filter(
-        or_(Area.area_type == "DISTRICT", Area.area_type.is_(None)),
-        or_(Area.is_active.is_(True), Area.is_active.is_(None)),
-    ).order_by(Area.area_name).all()
-    selected_district = None
-    if district_raw:
-        try:
-            candidate = db.session.get(Area, uuid.UUID(district_raw))
-            if candidate and candidate in districts:
-                selected_district = candidate
-            else:
-                district_raw = ""
-        except (ValueError, TypeError):
-            district_raw = ""
-
-    if severity not in {"critical", "high", "moderate", "information"}:
-        severity = ""
-
-    if category not in {
-        "cyclone", "flood", "fire", "landslide", "earthquake", "other"
-    }:
-        category = ""
-
-    if session.get("user_role") == "admin":
-        visible_statuses = ["verified", "published", "expired", "cancelled"] if show_history else ["verified", "published"]
-    else:
-        visible_statuses = ["published", "expired", "cancelled"] if show_history else ["published"]
-    alerts_query = DisasterAlert.query.filter(DisasterAlert.status.in_(visible_statuses))
-
-    if search:
-        pattern = f"%{search}%"
-
-        alerts_query = alerts_query.filter(or_(
-            DisasterAlert.title.ilike(pattern),
-            DisasterAlert.location.ilike(pattern),
-            DisasterAlert.details.ilike(pattern),
-            DisasterAlert.source.ilike(pattern),
-        ))
-
-    if severity:
-        alerts_query = alerts_query.filter(
-            DisasterAlert.severity == severity
-        )
-
-    if category:
-        alerts_query = alerts_query.filter(
-            DisasterAlert.category == category
-        )
-
-    if selected_district:
-        alerts_query = alerts_query.filter(
-            or_(DisasterAlert.location.ilike(f"%{selected_district.area_name}%"),
-                DisasterAlert.id.in_(db.session.query(DisasterAlertArea.alert_id).filter(
-                    DisasterAlertArea.area_id == selected_district.id)))
-        )
-
-    result_count = alerts_query.count()
-
-    alerts = (
-        alerts_query
-        .order_by(DisasterAlert.created_at.desc())
-        .limit(30)
-        .all()
-    )
-
-    weather = None
-    map_points = []
-    if selected_district:
-        weather = forecast_for_area(
-            selected_district.area_name,
-            float(selected_district.latitude) if selected_district.latitude is not None else None,
-            float(selected_district.longitude) if selected_district.longitude is not None else None,
-        )
-        if not weather.get("error"):
-            map_points.append({
-                "kind": "weather", "name": selected_district.area_name,
-                "lat": weather["latitude"], "lng": weather["longitude"],
-                "summary": "OpenWeather forecast location",
-            })
-
-    for alert in alerts:
-        location = (alert.location or "").casefold()
-        alert_areas = [link.area for link in alert.districts if link.area]
-        if not alert_areas:
-            area = next((item for item in districts
-                         if item.area_name and item.area_name.casefold() in location), None)
-            alert_areas = [area] if area else []
-        for area in alert_areas:
-            latitude = float(area.latitude) if area.latitude is not None else None
-            longitude = float(area.longitude) if area.longitude is not None else None
-            if (selected_district and area.id == selected_district.id and weather
-                    and not weather.get("error")):
-                latitude, longitude = weather["latitude"], weather["longitude"]
-            if latitude is not None and longitude is not None:
-                map_points.append({
-                    "kind": "alert", "name": alert.title, "area": area.area_name,
-                    "category": alert.category, "severity": alert.severity,
-                    "details": alert.details,
-                    "updated": (alert.published_at or alert.created_at).strftime("%d %b %Y, %I:%M %p UTC"),
-                    "lat": latitude, "lng": longitude,
-                })
-
-    return render_template(
-        "alerts_dashboard.html",
-        name=session.get("user_name", "there"),
-        role=session.get("user_role", "citizen"),
-        authenticated=bool(session.get("user_id")),
-        show_history=show_history,
-        alerts=alerts,
-        active_alert_count=active_alert_count,
-        result_count=result_count,
-        search=search,
-        selected_severity=severity,
-        selected_category=category,
-        districts=districts,
-        selected_district=district_raw,
-        selected_district_name=selected_district.area_name if selected_district else "",
-        weather=weather,
-        map_points=map_points,
-    )
-
-
 @app.route("/api/weather/location")
 def district_weather_api():
     location = request.args.get("location", "").strip()[:300].casefold()
@@ -878,317 +659,6 @@ def district_weather_api():
     else:
         weather = forecast_for_area(location)
     return jsonify(weather)
-
-
-@app.route("/disaster-dashboard")
-def disaster_dashboard():
-    expire_due_alerts()
-    news, available_news_sources = recent_disaster_news()
-
-    areas = Area.query.filter(
-        Area.latitude.is_not(None),
-        Area.longitude.is_not(None)
-    ).all()
-
-    active_alerts = (
-        DisasterAlert.query
-        .filter_by(is_active=True)
-        .order_by(DisasterAlert.created_at.desc())
-        .limit(50)
-        .all()
-    )
-
-    map_points = []
-
-    for shelter in Shelter.query.filter(
-        Shelter.latitude.is_not(None),
-        Shelter.longitude.is_not(None)
-    ).all():
-        map_points.append({
-            "kind": "shelter",
-            "name": shelter.shelter_name,
-            "area": shelter.area.area_name if shelter.area else "",
-            "lat": float(shelter.latitude),
-            "lng": float(shelter.longitude),
-        })
-
-    for alert in active_alerts:
-        location = (alert.location or "").casefold()
-
-        area = next(
-            (
-                a for a in areas
-                if a.area_name and (
-                    a.area_name.casefold() in location
-                    or location in a.area_name.casefold()
-                )
-            ),
-            None
-        )
-
-        if area:
-            map_points.append({
-                "kind": "alert",
-                "name": alert.title,
-                "area": area.area_name,
-                "category": alert.category,
-                "severity": alert.severity,
-                "lat": float(area.latitude),
-                "lng": float(area.longitude),
-            })
-
-    return render_template(
-        "disaster_dashboard.html",
-        news=news,
-        available_news_sources=available_news_sources,
-        historical=historical_dashboard_data(),
-        map_points=map_points,
-    )
-
-
-@app.route("/alerts/<int:alert_id>")
-def alert_detail(alert_id):
-    expire_due_alerts()
-    alert = db.get_or_404(DisasterAlert, alert_id)
-    is_admin = session.get("user_role") == "admin" and bool(session.get("user_id"))
-    if alert.status not in {"published", "expired", "cancelled"} and not is_admin:
-        return redirect(url_for("alerts_dashboard"))
-    return render_template("alert_detail.html", alert=alert, is_admin=is_admin)
-
-
-@app.route("/alerts", methods=["POST"])
-def create_alert():
-    if not session.get("user_id"):
-        return redirect(url_for("login"))
-    if session.get("user_role") != "admin":
-        flash("Only authorized staff can manage disaster alerts.", "error")
-        return redirect(url_for("alerts_dashboard"))
-
-    title = request.form.get("title", "").strip()
-    category = request.form.get("category", "").strip().lower()
-    severity = request.form.get("severity", "").strip().lower()
-    details = request.form.get("details", "").strip()
-    source = request.form.get("source", "").strip()
-    try:
-        ids = list(dict.fromkeys(uuid.UUID(value) for value in request.form.getlist("district_ids")))
-        expiry = parse_bd_datetime(request.form["expires_at"]) if request.form.get("expires_at") else None
-    except (ValueError, TypeError):
-        ids, expiry = [], None
-    areas = Area.query.filter(Area.id.in_(ids)).all() if ids else []
-    areas = [area for area in areas if area.area_type in (None, "DISTRICT")]
-    categories = {"cyclone", "flood", "fire", "landslide", "earthquake", "other"}
-    severities = {"critical", "high", "moderate", "information"}
-    if (not title or len(title) > 160 or not details or not areas or not source or len(source) > 500 or not expiry
-            or category not in categories or severity not in severities
-            or (expiry and expiry <= datetime.utcnow())):
-        flash("Add valid alert details, at least one district, and a future expiry time.", "error")
-    else:
-        alert = DisasterAlert(title=title, category=category, severity=severity,
-                              location=", ".join(area.area_name for area in areas), details=details,
-                              source=source, expires_at=expiry, created_by_id=session["user_id"],
-                              status="published", is_active=True, published_at=datetime.utcnow(),
-                              verified_at=datetime.utcnow(), verified_by_id=session["user_id"])
-        alert.districts.extend(DisasterAlertArea(area=area) for area in areas)
-        db.session.add(alert)
-        db.session.commit()
-        flash("Alert verified and published.", "success")
-    return redirect(url_for("alerts_dashboard"))
-
-
-@app.route("/alerts/<int:alert_id>/resolve", methods=["POST"])
-def resolve_alert(alert_id):
-    if not session.get("user_id"):
-        return redirect(url_for("login"))
-    if session.get("user_role") != "admin":
-        flash("Only authorized staff can cancel disaster alerts.", "error")
-        return redirect(url_for("alerts_dashboard"))
-    alert = db.get_or_404(DisasterAlert, alert_id)
-    alert.is_active, alert.status = False, "cancelled"
-    alert.resolved_at = datetime.utcnow()
-    db.session.commit()
-    flash("Alert cancelled.", "success")
-    return redirect(url_for("alerts_dashboard", history=1))
-
-
-@app.route("/alerts/<int:alert_id>/edit", methods=["POST"])
-def edit_alert(alert_id):
-    if not session.get("user_id"):
-        return redirect(url_for("login"))
-    if session.get("user_role") != "admin":
-        flash("Only authorized staff can manage disaster alerts.", "error")
-        return redirect(url_for("alerts_dashboard"))
-    alert = db.get_or_404(DisasterAlert, alert_id)
-    title = request.form.get("title", "").strip()
-    category = request.form.get("category", "").strip().lower()
-    severity = request.form.get("severity", "").strip().lower()
-    details = request.form.get("details", "").strip()
-    source = request.form.get("source", "").strip()
-    try:
-        ids = list(dict.fromkeys(uuid.UUID(value) for value in request.form.getlist("district_ids")))
-        expiry = parse_bd_datetime(request.form["expires_at"]) if request.form.get("expires_at") else None
-    except (ValueError, TypeError):
-        ids, expiry = [], None
-    areas = Area.query.filter(Area.id.in_(ids)).all() if ids else []
-    areas = [area for area in areas if area.area_type in (None, "DISTRICT")]
-    if (not title or len(title) > 160 or not details or not areas or not source or len(source) > 500 or not expiry
-            or category not in {"cyclone", "flood", "fire", "landslide", "earthquake", "other"}
-            or severity not in {"critical", "high", "moderate", "information"}
-            or (expiry and expiry <= datetime.utcnow())):
-        flash("Review the alert fields and provide at least one district and a future expiry time.", "error")
-    else:
-        alert.title, alert.category, alert.severity = title, category, severity
-        alert.details, alert.source, alert.expires_at = details, source, expiry
-        alert.location = ", ".join(area.area_name for area in areas)
-        alert.districts.clear()
-        alert.districts.extend(DisasterAlertArea(area=area) for area in areas)
-        # Changes are made by an authorized admin and immediately republished.
-        alert.status, alert.is_active = "published", True
-        alert.verified_at = datetime.utcnow()
-        alert.verified_by_id = session["user_id"]
-        alert.published_at = datetime.utcnow()
-        alert.resolved_at = None
-        db.session.commit()
-        flash("Alert updated and published.", "success")
-    return redirect(url_for("alerts_dashboard", history=1))
-
-
-@app.route("/alerts/<int:alert_id>/publish", methods=["POST"])
-def publish_alert(alert_id):
-    if not session.get("user_id") or session.get("user_role") != "admin":
-        flash("Only authorized staff can publish alerts.", "error")
-        return redirect(url_for("alerts_dashboard"))
-    alert = db.get_or_404(DisasterAlert, alert_id)
-    if alert.status != "verified" or not alert.verified_at:
-        flash("This alert is not in a publishable verified state.", "error")
-    elif not alert.source or not alert.expires_at:
-        flash("This older alert is missing its source or expiry time. Open Edit alert, add both, then save to publish it.", "error")
-    elif alert.expires_at and alert.expires_at <= datetime.utcnow():
-        alert.status, alert.is_active = "expired", False
-        db.session.commit()
-        flash("This alert has passed its expiry time.", "error")
-    else:
-        alert.status, alert.is_active = "published", True
-        alert.published_at = datetime.utcnow()
-        db.session.commit()
-        flash("Verified alert published.", "success")
-    return redirect(url_for("alerts_dashboard"))
-
-
-@app.route("/affected-areas", methods=["GET", "POST"])
-def affected_areas():
-    is_admin = session.get("user_role") == "admin" and bool(session.get("user_id"))
-    if request.method == "POST":
-        if not is_admin:
-            flash("Only authorized staff can maintain affected-area records.", "error")
-            return redirect(url_for("affected_areas"))
-        area_raw = request.form.get("area_id", "")
-        area_name = request.form.get("area_name", "").strip()
-        disaster_type = request.form.get("disaster_type", "").strip().lower()
-        severity = request.form.get("severity", "").strip().lower()
-        description = request.form.get("description", "").strip()
-        upazilas = request.form.get("upazilas", "").strip()[:2000]
-        disruptions = request.form.get("disruptions", "").strip()[:2000]
-        population_raw = request.form.get("affected_population", "").strip()
-        try:
-            affected_population = int(population_raw) if population_raw else None
-        except ValueError:
-            affected_population = -1
-        try:
-            latitude = float(request.form.get("latitude", ""))
-            longitude = float(request.form.get("longitude", ""))
-        except (ValueError, TypeError):
-            latitude = longitude = None
-        try:
-            area_id = uuid.UUID(area_raw)
-            area = db.session.get(Area, area_id)
-        except (ValueError, TypeError):
-            area = None
-        if (not area or area.area_type not in (None, "DISTRICT") or not area_name or len(area_name) > 160
-                or latitude is None or longitude is None or not math.isfinite(latitude) or not math.isfinite(longitude)
-                or not -90 <= latitude <= 90 or not -180 <= longitude <= 180
-                or disaster_type not in {"cyclone", "flood", "fire", "landslide", "earthquake", "other"}
-                or severity not in {"critical", "high", "moderate", "low"} or not description or len(description) > 2000
-                or (affected_population is not None and affected_population < 0)):
-            flash("Enter an area name, valid district coordinates, disaster type, staff-verified severity, and description.", "error")
-        else:
-            record_id = request.form.get("record_id", "").strip()
-            record = db.session.get(AffectedAreaRecord, int(record_id)) if record_id.isdigit() else None
-            if record is None:
-                record = AffectedAreaRecord.query.filter_by(area_id=area.id, area_name=area_name, disaster_type=disaster_type).first()
-                if record is None:
-                    record = AffectedAreaRecord(area_id=area.id, updated_by_id=session["user_id"])
-                    db.session.add(record)
-            record.area_id, record.disaster_type = area.id, disaster_type
-            record.area_name, record.latitude, record.longitude = area_name, latitude, longitude
-            record.severity, record.description = severity, description
-            record.upazilas, record.affected_population, record.disruptions = upazilas, affected_population, disruptions
-            record.updated_by_id = session["user_id"]
-            record.updated_at = datetime.utcnow()
-            record.history.append(AffectedAreaHistory(
-                severity=severity, description=description, upazilas=upazilas or None,
-                affected_population=affected_population, disruptions=disruptions or None,
-                recorded_at=record.updated_at, recorded_by_id=session["user_id"],
-            ))
-            db.session.commit()
-            flash("District situation saved. The update was added to its history.", "success")
-        return redirect(url_for("affected_areas"))
-
-    districts = Area.query.filter(or_(Area.area_type == "DISTRICT", Area.area_type.is_(None)), or_(Area.is_active.is_(True), Area.is_active.is_(None))).order_by(Area.area_name).all()
-    query = AffectedAreaRecord.query.join(Area)
-    district_raw = request.args.get("district", "")
-    disaster_type = request.args.get("type", "").lower()
-    severity_filter = request.args.get("severity", "").lower()
-    selected_area = None
-    if district_raw:
-        try:
-            selected_area = db.session.get(Area, uuid.UUID(district_raw))
-        except (ValueError, TypeError):
-            selected_area = None
-        if selected_area:
-            query = query.filter(AffectedAreaRecord.area_id == selected_area.id)
-    valid_types = {"cyclone", "flood", "fire", "landslide", "earthquake", "other"}
-    if disaster_type in valid_types:
-        query = query.filter(AffectedAreaRecord.disaster_type == disaster_type)
-    else:
-        disaster_type = ""
-    if severity_filter in {"low", "moderate", "high", "critical"}:
-        query = query.filter(AffectedAreaRecord.severity == severity_filter)
-    else:
-        severity_filter = ""
-    records = query.order_by(AffectedAreaRecord.updated_at.desc()).all()
-    edit_raw = request.args.get("edit", "")
-    edit_record = db.session.get(AffectedAreaRecord, int(edit_raw)) if edit_raw.isdigit() and is_admin else None
-    map_points = []
-    for record in records:
-        latitude = record.latitude if record.latitude is not None else (float(record.area.latitude) if record.area and record.area.latitude is not None else None)
-        longitude = record.longitude if record.longitude is not None else (float(record.area.longitude) if record.area and record.area.longitude is not None else None)
-        if latitude is not None and longitude is not None:
-            map_points.append({"name": record.area_name or (record.area.area_name if record.area else "Affected area"),
-                               "district": record.area.area_name if record.area else "", "lat": latitude, "lng": longitude,
-                               "type": record.disaster_type, "severity": record.severity,
-                               "is_demo": bool(record.area_name and record.area_name.startswith("[DEMO]")),
-                               "description": record.description,
-                               "updated": record.updated_at.strftime("%d %b %Y, %I:%M %p UTC")})
-    weather = forecast_for_area(selected_area.area_name,
-                                float(selected_area.latitude) if selected_area.latitude is not None else None,
-                                float(selected_area.longitude) if selected_area.longitude is not None else None) if selected_area else None
-    return render_template("affected_areas.html", records=records, districts=districts, is_admin=is_admin,
-                           selected_district=district_raw if selected_area else "", selected_type=disaster_type,
-                           selected_severity=severity_filter, weather=weather,
-                           edit_id=edit_raw, edit_record=edit_record, map_points=map_points,
-                           name=session.get("user_name", "Guest"))
-
-
-@app.route("/affected-areas/<int:record_id>/delete", methods=["POST"])
-def delete_affected_area(record_id):
-    if not session.get("user_id") or session.get("user_role") != "admin":
-        flash("Only authorized staff can maintain affected-area records.", "error")
-        return redirect(url_for("affected_areas"))
-    record = db.get_or_404(AffectedAreaRecord, record_id)
-    db.session.delete(record)
-    db.session.commit()
-    flash("Affected-area record removed.", "success")
-    return redirect(url_for("affected_areas"))
 
 
 @app.route("/logout", methods=["POST"])

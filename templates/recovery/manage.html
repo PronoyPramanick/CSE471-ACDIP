@@ -1,0 +1,43 @@
+{% extends "damage/base.html" %}
+{% block title %}Recovery management{% endblock %}
+{% block body %}
+<p><a href="{{ url_for('recovery.dashboard') }}">Public recovery dashboard</a></p>
+{% if activity %}
+  {% set action = url_for('recovery.edit', activity_id=activity.id) %}
+  <h1>Manage {{ activity.reference_code }}</h1>
+{% else %}
+  {% set action = url_for('recovery.create') %}
+  <h1>Create recovery activity</h1>
+{% endif %}
+{% if not organizations %}<div class="alert alert-warning">Verify at least one organization in <a href="{{ url_for('donation_ngo.admin_records') }}">Donation &amp; NGO review</a> before assigning recovery work.</div>{% endif %}
+<form class="panel" method="post" action="{{ action }}" enctype="multipart/form-data">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <label>Activity title<input class="form-control" name="title" maxlength="200" value="{{ activity.title if activity else '' }}" required></label>
+  <label>Affected area<select class="form-control" name="area_id" required><option value="">Choose area</option>{% for area in areas %}<option value="{{ area.id }}" {{ 'selected' if activity and activity.area_id == area.id }}>{{ area.area_name }}</option>{% endfor %}</select></label>
+  <label>Category<select class="form-control" name="category" required>{% for key, label in categories.items() %}<option value="{{ key }}" {{ 'selected' if activity and activity.category == key }}>{{ label }}</option>{% endfor %}</select></label>
+  <label>Priority<select class="form-control" name="priority" required>{% for value in priorities %}<option value="{{ value }}" {{ 'selected' if activity and activity.priority == value }}>{{ value|title }}</option>{% endfor %}</select></label>
+  <label>Status<select class="form-control" name="status" required>{% for value in statuses %}<option value="{{ value }}" {{ 'selected' if activity and activity.status == value }}>{{ value|title }}</option>{% endfor %}</select></label>
+  <label>Progress (%)<input class="form-control" type="number" name="progress_percent" min="0" max="100" value="{{ activity.progress_percent if activity else 0 }}" required></label>
+  <label>Responsible organization<select class="form-control" name="organization_id" required><option value="">Choose an organization</option>{% for org in organizations %}<option value="{{ org.id }}" {{ 'selected' if activity and activity.responsible_organization_id == org.id }}>{{ org.organization_name }}</option>{% endfor %}</select></label>
+  <label>Estimated completion date<input class="form-control" type="date" name="estimated_completion_date" value="{{ activity.estimated_completion_date.isoformat() if activity and activity.estimated_completion_date else '' }}" required></label>
+  <label>Description<textarea class="form-control" name="description" rows="4" required>{{ activity.description if activity else '' }}</textarea></label>
+  <label>Progress update note<textarea class="form-control" name="update_note" rows="2" maxlength="2000"></textarea></label>
+  {% if activity %}<label>Supporting evidence (PDF or image, max 10 MB)<input class="form-control" type="file" name="evidence" accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/*"></label>{% endif %}
+  <button class="btn btn-primary mt-3" type="submit">{{ 'Save progress update' if activity else 'Create activity' }}</button>
+</form>
+
+{% if activity %}
+  <form method="post" action="{{ url_for('recovery.verify', activity_id=activity.id) }}" class="my-3"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="btn btn-success" type="submit">Verify and publish update</button></form>
+  <h2 class="h4 mt-4">Progress history</h2>
+  {% for update in activity.updates %}<div class="panel mb-2"><strong>{{ update.status|title }} · {{ update.progress_percent }}%</strong><p class="mb-0">{{ update.note or 'Progress changed.' }} · {{ update.created_at.strftime('%d %b %Y %H:%M UTC') }}</p></div>{% else %}<p>No progress history yet.</p>{% endfor %}
+  <h2 class="h4 mt-4">Supporting evidence</h2>
+  {% for item in activity.evidence %}<div class="panel mb-2"><a href="{{ url_for('recovery.evidence_file', evidence_id=item.id) }}">{{ item.original_filename }}</a></div>{% else %}<p>No evidence uploaded yet.</p>{% endfor %}
+  <h2 class="h4 mt-4">Citizen feedback</h2>
+  {% for item in feedback %}<div class="panel mb-2"><strong>{{ item.status|title }}</strong><p>{{ item.message }}</p>{% if item.status == 'OPEN' %}<form method="post" action="{{ url_for('recovery.resolve_feedback', feedback_id=item.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="btn btn-outline-primary mt-2" type="submit">Mark resolved</button></form>{% endif %}</div>{% else %}<p>No citizen feedback yet.</p>{% endfor %}
+{% else %}
+  <h2 class="h4 mt-5">Recovery activities</h2>
+  {% for item in activities %}<a class="panel mb-2 d-block text-decoration-none" href="{{ url_for('recovery.edit', activity_id=item.id) }}"><strong>{{ item.title }}</strong> — {{ item.area.area_name }} — {{ item.status|title }} — {{ item.progress_percent }}%{% if not item.verified_at %} — Not published{% endif %}</a>{% else %}<p>No recovery activities created yet.</p>{% endfor %}
+  <h2 class="h4 mt-5">Open citizen feedback</h2>
+  {% for item in feedback %}<a class="panel mb-2 d-block text-decoration-none" href="{{ url_for('recovery.edit', activity_id=item.activity_id) }}">{{ item.message|truncate(180) }}</a>{% else %}<p>No open citizen feedback.</p>{% endfor %}
+{% endif %}
+{% endblock %}

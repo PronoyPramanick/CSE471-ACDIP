@@ -1,0 +1,22 @@
+{% extends "damage/base.html" %}
+{% block title %}{{ activity.title }}{% endblock %}
+{% block body %}
+<p><a href="{{ url_for('recovery.dashboard') }}">Back to recovery dashboard</a></p>
+<section class="panel">
+  <div class="d-flex justify-content-between flex-wrap gap-2"><h1>{{ activity.title }}</h1><strong>{{ activity.status|title }} · {{ activity.progress_percent }}%</strong></div>
+  <p>{{ activity.area.area_name }} · {{ category }} · {{ activity.priority|title }} priority</p>
+  <p>{{ activity.description }}</p>
+  <p>Responsible organization: {{ activity.organization.organization_name if activity.organization else 'Not specified' }}<br>Estimated completion: {{ activity.estimated_completion_date or 'Not specified' }}</p>
+  <small>Verified {{ activity.verified_at.strftime('%d %b %Y') if activity.verified_at else '' }}</small>
+</section>
+
+{% if activity.evidence %}<h2 class="h4 mt-4">Supporting evidence</h2><ul>{% for item in activity.evidence %}<li><a href="{{ url_for('recovery.evidence_file', evidence_id=item.id) }}">{{ item.original_filename }}</a> · {{ item.uploaded_at.strftime('%d %b %Y') }}</li>{% endfor %}</ul>{% endif %}
+
+<section class="panel mt-4">
+  <h2 class="h4">Report an unresolved issue</h2>
+  {% if session.get('user_role') == 'citizen' %}
+  <form method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><label>Your feedback<textarea class="form-control" name="message" maxlength="2000" required></textarea></label><button class="btn btn-primary mt-2" type="submit">Send feedback</button></form>
+  {% else %}<p><a href="{{ url_for('login') }}">Sign in as a citizen</a> to send feedback.</p>{% endif %}
+  <p class="mt-3 mb-0">{{ feedback_count }} unresolved citizen report{{ '' if feedback_count == 1 else 's' }} on this activity.</p>
+</section>
+{% endblock %}

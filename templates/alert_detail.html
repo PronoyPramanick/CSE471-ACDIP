@@ -33,7 +33,7 @@
 </head>
 <body class="dashboard-page alert-detail-page">
   {% from "_brandbar.html" import brandbar %}
-  {{ brandbar(url_for('dashboard'), 'Official disaster information', url_for('alerts_dashboard'), 'All alerts') }}
+  {{ brandbar(url_for('dashboard'), 'Official disaster information', url_for('disaster_alerts.alerts_dashboard'), 'All alerts') }}
   <main class="alert-detail-shell">
     <a class="alert-detail-back" href="{{ url_for('dashboard') }}">← Back to dashboard</a>
     <article class="alert-detail-card severity-{{ alert.severity }}">
