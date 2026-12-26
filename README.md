@@ -134,6 +134,22 @@ Signed-in citizens, volunteers, and administrators can view active alerts at `/d
 
 Public reporting starts at `/person-reports/`; submit a missing-person report at `/person-reports/new/missing` or a found-person report at `/person-reports/new/found`. Reports, contact methods, and uploaded photos are private and are not listed publicly. Authorized administrators review reports at `/person-reports/staff` and can generate possible matches based on age, report time, location, and physical-description terms. Suggestions stay unverified until staff review. The staff workflow requires an identity check before recording reunification and a separate safe-recipient/guardian check. Private photos are stored under the ignored `instance/person_report_photos` directory and served only through the staff-only route.
 
+## Deploy on Render
+
+The repository includes a Render Blueprint in `render.yaml`. To deploy it:
+
+1. Sign in to Render and choose **New > Blueprint**.
+2. Connect `PronoyPramanick/CSE471-ACDIP` and select the `main` branch.
+3. Review the Blueprint. Render creates the `suraksha` Python web service.
+4. Set `DATABASE_URL` to a PostgreSQL connection string for a database that already has the project schema. The app supports the shared Neon database or another PostgreSQL database whose schema has been initialized.
+5. Let Render generate `SECRET_KEY`, then create the service and wait for the deploy to finish.
+
+The Blueprint installs `requirements.txt`, starts the Flask app with Gunicorn, and checks `/login`. Optional integrations need their own environment variables in Render: `GEMINI_API_KEY`, `OPENWEATHER_API_KEY`, and the `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, and `GMAIL_SENDER_EMAIL` values for Gmail notifications. Set `BASE_URL` to the public `https://<service>.onrender.com` URL if notification emails should contain working links.
+
+Apply any pending Alembic migrations to the configured database with `python -m flask --app app db upgrade` before relying on the deployed app. Do not point this at a shared database without checking with its owner first.
+
+The free Render service uses an ephemeral filesystem. This app stores damage photos, missing/found report photos, and private volunteer uploads under `instance/`, so those files can be lost when the service restarts, spins down, or redeploys. For durable uploads, use external object storage or upgrade to a paid service with a persistent disk mounted at `/opt/render/project/src/instance`.
+
 ## Working with the shared Neon database
 
 All developers using the same Neon database see the same database records. Coordinate before changing or deleting shared data. Do not run `flask db downgrade` against the shared database unless the project owner has reviewed the change.

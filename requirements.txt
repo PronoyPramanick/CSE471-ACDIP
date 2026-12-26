@@ -6,3 +6,4 @@ alembic==1.20.1
 python-dotenv==1.2.4
 google-genai==3.8.0
 psycopg[binary]
+gunicorn==23.0.0
