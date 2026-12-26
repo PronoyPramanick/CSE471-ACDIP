@@ -102,30 +102,6 @@ def assess_emergency_priority(*, danger_level, people_affected, disaster_type="O
 
 
 def register_routes(app, Area, staff_only, VolunteerApplication, VolunteerNotification, gmail_send):
-    @app.route("/rescue-track", methods=["GET", "POST"])
-    def rescue_track():
-        rescue_request = None
-        error = None
-
-        if request.method == "POST":
-            reference_code = request.form.get("reference_code", "").strip()
-
-            if reference_code:
-                rescue_request = RescueRequest.query.filter_by(
-                    reference_code=reference_code
-                ).first()
-
-                if not rescue_request:
-                    error = "No rescue request found. Please check your reference code."
-            else:
-                error = "Please enter your reference code."
-
-        return render_template(
-            "rescue_track.html",
-            rescue_request=rescue_request,
-            error=error
-        )
-
     @app.route("/rescue-request", methods=["GET"])
     def rescue_request():
         areas = Area.query.filter_by(is_active=True).order_by(Area.area_name).all()

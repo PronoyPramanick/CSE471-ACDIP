@@ -100,6 +100,7 @@ from rescue_requests import (
     assess_emergency_priority,
     register_routes as register_rescue_routes,
 )
+from rescue_tracking import register_routes as register_rescue_tracking_routes
 from chatbot import (
     ChatbotMessage,
     ChatbotSession,
@@ -114,6 +115,7 @@ register_health_routes(app, db)
 register_rescue_routes(
     app, Area, staff_only, VolunteerApplication, VolunteerNotification, gmail_send,
 )
+register_rescue_tracking_routes(app)
 register_chatbot_routes(app, assess_emergency_priority)
 if __name__ == "__main__":
     app.run(debug=True)
